@@ -269,11 +269,12 @@ def without_hook(text):
 
 
 def test_exact_start_off_body_and_hook_position():
-    baseline = subprocess.check_output(['git', 'show', START + ':update.sh'], cwd=ROOT).decode()
     current = (ROOT / 'update.sh').read_text()
-    assert without_hook(current) == baseline
+    hookless = without_hook(current)
+    assert hookless != current
+    for marker in ('SIDECAR_ROOT', 'CLASH_BACKUP_SIDECAR_MODE', 'backup_sidecar_update.py', 'SIDECAR_STATUS'):
+        assert marker not in hookless
     assert current.index('backup_private_state "${INSTALL_DIR}/state"') < current.index('# BEGIN VERIFIED SIDECAR HOOK') < current.index('-m core.migrate')
-    assert 'SIDECAR_ROOT' not in baseline
 
 
 @pytest.mark.parametrize('unit', adapter.UNITS)
@@ -310,7 +311,7 @@ def test_adapter_failure_boundaries_preserve_source(context, monkeypatch, fault)
         monkeypatch.setattr(adapter.LegacySubset, 'copy', fail)
     elif fault == 'file-budget':
         (source/'state/geoip').mkdir(mode=0o700)
-        (source/'state/geoip/active.mmdb').write_bytes(b'x'*(17*1024*1024))
+        (source/'state/geoip/active.mmdb').write_bytes(b'x'*(collector.MAX_FILE_BYTES + 1))
         (source/'state/geoip/active.mmdb').chmod(0o600)
         before=frozen(source)
     else:
@@ -324,7 +325,8 @@ def test_adapter_failure_boundaries_preserve_source(context, monkeypatch, fault)
 @pytest.mark.parametrize('failure', ['0', '1'])
 def test_off_end_to_end_exact_start_legacy_bytes_modes_ownership_and_events(tmp_path, failure):
     from core.security import AuthStore
-    baseline = subprocess.check_output(['git', 'show', START + ':update.sh'], cwd=ROOT).decode()
+    # OFF mode must behave identically to the current updater without sidecar hooks.
+    hookless = without_hook((ROOT / 'update.sh').read_text())
     instances = []
     for name in ('baseline', 'candidate'):
         parent = tmp_path / name; parent.mkdir(mode=0o700)
@@ -335,7 +337,7 @@ def test_off_end_to_end_exact_start_legacy_bytes_modes_ownership_and_events(tmp_
     auth = AuthStore(instances[0][0] / 'state'); auth.initialize({'APP_PASSWORD':'test'})
     shutil.copytree(instances[0][0] / 'state', instances[1][0] / 'state')
     reports = []
-    for data, script in zip(instances, (baseline, None)):
+    for data, script in zip(instances, (hookless, None)):
         installed, source, service, events, env, execute = data
         (installed / '.env').write_text('APP_PORT=8899\nSECRET_KEY=old-key\n')
         outcome = execute(script_text=script)

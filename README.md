@@ -54,7 +54,11 @@ v1.8.2 為穩定性修正版：Trojan 連結接受常見客戶端匯出的 `fp`�
 
 v1.9.0 新增離線恢復工具的開發預覽（見下方「離線恢復工具（開發預覽）」），並修正 VLESS／VMess 分享連結的 H2、HTTP 偽裝、HTTPUpgrade 與 XHTTP 傳輸對應及 VLESS `allowInsecure`，以及備份工具在共用上層目錄有其他程式寫入時誤報 `BACKUP_CHANGED` 的問題。正式可用版本以頁首 Latest Stable 及 Release Notes 為準。
 
-[長期登入與 CSRF](docs/SESSION_LIFETIME.md)：私人 `.env` 的 `SESSION_LIFETIME_DAYS` 預設 30、可設 1–3650 天，Cookie／簽章期限一致且活動續期，Runtime 顯示生效值。登出、密碼及 Secret Key 撤銷保持；已登入表單／Parse／Diff 在明確提交前取得 fresh CSRF token，不背景續命或重送拒絕的 POST。瀏覽器可能限制 Cookie 保存時間，不保證閒置 3650 天仍登入。
+v1.10.0 將 Web UI 與 Telegram 通知全面改為繁體中文介面（不再提供英文介面），產生的 YAML、策略組名稱、訂閱連結與 API 回應欄位維持不變。
+
+v1.10.1 為穩定性、安全與部署修正版：外部 Raw／Base64 訂閱會略過狀態行與不支援協定並顯示計數警告，不再因單行而整份失敗；自動重新整理隔離單一訂閱的本機狀態錯誤；自訂 YAML 以錨點共用 `proxies` 清單的策略組不再混入彼此節點；GeoIP 讀取改用共享鎖；完整代理探測依逾時與節點數動態計算每批預算（15 秒逾時大面積失敗不再誤報引擎錯誤）；修正 VLESS／Trojan 查詢參數 `+` 號保真、`splithttp` 對應 `xhttp`、拒絕不支援傳輸及 `CN2`／`CN2-GT`／`AI`／`TG` 國家偵測誤判；內建 Bootstrap 5.3.3 與 CSP／安全回應標頭、強化登入雜湊防阻塞、`/change-password` 限速與 NAT64 SSRF 阻擋，並修正修改密碼視窗誤關、安裝重試、升級失敗回報與還原中繼資料、卸載保留預設 YAML，以及離線備份／恢復工具對實際執行檔與舊狀態檔的相容性。正式可用版本以頁首 Latest Stable 及 Release Notes 為準。
+
+[長期登入與 CSRF](docs/SESSION_LIFETIME.md)：私人 `.env` 的 `SESSION_LIFETIME_DAYS` 預設 30、可設 1–3650 天，Cookie／簽章期限一致且活動續期，Runtime 顯示生效值。登出會清除目前瀏覽器的工作階段 Cookie，密碼或 Secret Key 變更會撤銷全部既有工作階段；已登入表單／Parse／Diff 在明確提交前取得 fresh CSRF token，不背景續命或重送拒絕的 POST。瀏覽器可能限制 Cookie 保存時間，不保證閒置 3650 天仍登入。
 
 [資料保留策略](docs/RETENTION_POLICY.md)：Upload／Generated Output／Web Overlay Backup 各自選擇 `timed` 或 `keep`，預設及舊 hours／days fallback 保留，Runtime 提示 keep 的磁碟容量責任。`/t/` 授權仍有限、可撤銷，與檔案保存分離；Fixed lifecycle 不變。Generate 草稿可明確勾選 `Keep draft until I clear it`，預設仍 30 天；只存於本機瀏覽器，節點 URL 可能包含憑證，需留意共用裝置。
 
@@ -129,7 +133,7 @@ curl -fsSL https://raw.githubusercontent.com/wwintj/clash-yaml-manager/main/remo
 sudo bash /opt/clash-yaml-manager/uninstall.sh
 ```
 
-卸載腳本會停止服務、停用開機自動啟動、刪除 systemd service，並詢問是否刪除專案目錄。保留目錄時也保留服務帳戶與所有權。選擇刪除目錄時，預設備份 `backups/`、`outputs/`、`state/` 和 `.env` 至 root 私有目錄；只有安裝標記核對成功且沒有殘留程序，才移除本專案的 `clashyaml` 帳戶。
+卸載腳本會停止服務、停用開機自動啟動、刪除 systemd service，並詢問是否刪除專案目錄。保留目錄時也保留服務帳戶與所有權。選擇刪除目錄時，預設備份 `backups/`、`outputs/`、`defaults/default.yaml`、`state/` 和 `.env` 至 root 私有目錄；只有安裝標記核對成功且沒有殘留程序，才移除本專案的 `clashyaml` 帳戶。
 
 ---
 
@@ -205,7 +209,7 @@ JP|JP2|vless://xxxx
 HK|GIA|vmess://xxxx
 ```
 
-節點輸入支援三種格式混用。手動指定的 COUNTRY 優先；否則從 NAME、URI fragment / VMess ps remark 識別。缺名稱時產生確定性的 Node-01 等名稱。URI 備註可包含 `|`，從第一個受支援協定開頭的欄位起整段視為連結。VLESS 保留 `flow`，VMess／VLESS 的 gRPC／H2／HTTP 偽裝／HTTPUpgrade／XHTTP 會轉成 Mihomo 對應的傳輸選項，VLESS 的 `allowInsecure` 會對應 `skip-cert-verify`。新 URI 輸入支援 VMess / VLESS / Trojan / Shadowsocks / Hysteria2；Trojan TCP / WS、TLS/SNI 與密碼規則見 [Trojan Protocol](docs/TROJAN_PROTOCOL.md)。Shadowsocks 的 SIP002 userinfo／legacy Base64、cipher／password 保真與拒絕 plugin 規則見 [Shadowsocks Protocol](docs/SHADOWSOCKS_PROTOCOL.md) 及 [驗收報告](docs/SHADOWSOCKS_PROTOCOL_REPORT.md)。Hysteria2 / HY2 自 Stable v1.4.0 起提供，輸入、連接埠跳躍、obfs 及匯入限制見 [Hysteria2 Protocol](docs/HYSTERIA2_PROTOCOL.md)，[歷史驗收報告](docs/HYSTERIA2_PROTOCOL_REPORT.md) 保留發布前記錄。這是支援的新輸入協定範圍，不代表支援所有 Clash proxy 類型。
+節點輸入支援三種格式混用。手動指定的 COUNTRY 優先；否則從 NAME、URI fragment / VMess ps remark 識別。缺名稱時產生確定性的 Node-01 等名稱。URI 備註可包含 `|`，從第一個受支援協定開頭的欄位起整段視為連結。VLESS 保留 `flow`，VMess／VLESS 的 gRPC／H2／HTTP 偽裝／HTTPUpgrade／XHTTP（含 `splithttp`）會轉成 Mihomo 對應的傳輸選項並拒絕不支援的傳輸（例如 `kcp`、`quic`），VLESS 的 `allowInsecure` 會對應 `skip-cert-verify`，VLESS／Trojan 查詢參數保留字面 `+`。新 URI 輸入支援 VMess / VLESS / Trojan / Shadowsocks / Hysteria2；Trojan TCP / WS、TLS/SNI 與密碼規則見 [Trojan Protocol](docs/TROJAN_PROTOCOL.md)。Shadowsocks 的 SIP002 userinfo／legacy Base64、cipher／password 保真與拒絕 plugin 規則見 [Shadowsocks Protocol](docs/SHADOWSOCKS_PROTOCOL.md) 及 [驗收報告](docs/SHADOWSOCKS_PROTOCOL_REPORT.md)。Hysteria2 / HY2 自 Stable v1.4.0 起提供，輸入、連接埠跳躍、obfs 及匯入限制見 [Hysteria2 Protocol](docs/HYSTERIA2_PROTOCOL.md)，[歷史驗收報告](docs/HYSTERIA2_PROTOCOL_REPORT.md) 保留發布前記錄。這是支援的新輸入協定範圍，不代表支援所有 Clash proxy 類型。
 
 「產生 YAML」頁提供 **預覽 YAML 變更**。它用最新輸入及同一個產生流程，在登入後顯示完整 unified YAML diff；不建立 output、backup 或臨時連結，也不儲存 diff 草稿。使用 Custom YAML 時需選取實際檔案；檔案過大會明確拒絕預覽，仍可正常 Generate。詳見 [功能及限制](docs/YAML_DIFF_PREVIEW.md) 與 [受控驗收](docs/YAML_DIFF_PREVIEW_REPORT.md)。
 
@@ -213,7 +217,7 @@ HK|GIA|vmess://xxxx
 
 點選 **解析節點** 查看名稱、國家、協定、就緒／警告／錯誤狀態和來源。修改輸入後顯示「變更尚未解析」。預覽可修改國家／名稱，修改立即儲存；「套用修改」或「解析節點」更新預覽。手動指定的國家優先，重新排序未修改的輸入不會遺失手動修正。直接 Generate 也會解析最新內容，不要求先 Parse。重複名稱或無效 URI 是 Error，阻止生成。
 
-支援完整 249 個 ISO 國家/地區，使用同一份[離線資料](docs/COUNTRY_DATA.md)。輔助多節點和預覽的搜尋欄支援 ISO、英文、中文和別名；國家名稱以繁體中文顯示，常用國家置頂；例如 tai 找 Taiwan / Thailand，美 找美國，JP 找日本。預設只依據旗幟、保守的名稱/代碼和城市別名，不使用 DNS。明確啟用 GeoIP 後，名稱未識別的公共字面 IP 可使用操作員提供的離線 MMDB；手動國家及名稱判斷仍優先。衝突或不明名稱為 **🌐 未知**，顯示警告但仍可產生，加入 **🌐 其他节点**。只為本次存在的國家建立策略組，保留來源 YAML 既有組。
+支援完整 249 個 ISO 國家/地區，使用同一份[離線資料](docs/COUNTRY_DATA.md)。輔助多節點和預覽的搜尋欄支援 ISO、英文、中文和別名；國家名稱以繁體中文顯示，常用國家置頂；例如 tai 找 Taiwan / Thailand，美 找美國，JP 找日本。預設只依據旗幟、保守的名稱/代碼和城市別名，不使用 DNS，並避免把常見線路／用途字詞（`CN2`、`CN2-GT`、`AI`、`TG`）誤判為中國、危地馬拉、安圭拉或多哥（完整國名、國旗與手動 `CODE|` 仍有效）。明確啟用 GeoIP 後，名稱未識別的公共字面 IP 可使用操作員提供的離線 MMDB；手動國家及名稱判斷仍優先。衝突或不明名稱為 **🌐 未知**，顯示警告但仍可產生，加入 **🌐 其他节点**。只為本次存在的國家建立策略組，保留來源 YAML 既有組。
 
 ## 草稿
 
@@ -293,7 +297,7 @@ clash-yaml-manager/
 │   └── notifications.py / notification_events.py / telegram.py / retention.py
 ├── scripts/                 # release.py, remote_lifecycle.py, build_bootstraps.py, deploy-common.sh
 ├── defaults/default.yaml
-├── static/                  # favicon、Generate / Fixed / Policy JS 與 CSS
+├── static/                  # favicon、內建 Bootstrap 5.3.3、Generate / Fixed / Policy JS 與 CSS
 ├── templates/               # Generate、Fixed、Settings 及功能 partials
 ├── tests/
 └── docs/
@@ -335,11 +339,11 @@ BACKUP_RETENTION_DAYS=7
 
 升級保留原 `.env`：如果舊安裝是直接 HTTP，卻已有 `DOWNLOAD_URL_SCHEME=https`，請手動改為空值或 `http` 並重啟服務。固定 `SECRET_KEY` 必須在所有 worker 間一致，且不能隨意更換，否則既有簽名訂閱和 session 會失效。
 
-POST 表單與解析 API 使用 Flask-WTF 有限 CSRF 保護；已認證且同源的明確操作可先刷新 token，失敗保留輸入且不自動重送 POST。登出只接受 POST。Session 使用 HttpOnly、SameSite=Lax，登入時清除舊狀態；預設 30 天滑動有效，`SESSION_LIFETIME_DAYS` 可設 1–3650，活動請求延長 Cookie／簽章的共同期限。HTTPS 部署需 `COOKIE_SECURE=true`；瀏覽器仍可能提早清除 Cookie。
+POST 表單與解析 API 使用 Flask-WTF 有限 CSRF 保護；已認證且同源的明確操作可先刷新 token，失敗保留輸入且不自動重送 POST。登出只接受 POST。Web 介面內建 Bootstrap 5.3.3，不依賴外部 CDN，並回應 `Content-Security-Policy`（`script-src 'self'`）、`X-Frame-Options: DENY` 與 `X-Content-Type-Options: nosniff`。Session 使用 HttpOnly、SameSite=Lax，登入時清除舊狀態；預設 30 天滑動有效，`SESSION_LIFETIME_DAYS` 可設 1–3650，活動請求延長 Cookie／簽章的共同期限。HTTPS 部署需 `COOKIE_SECURE=true`；瀏覽器仍可能提早清除 Cookie。
 
 新安裝只將 Werkzeug PBKDF2-SHA256（1,000,000 次）密碼雜湊存入 `state/auth.json`，不將明文或 Base64 密碼寫入 `.env`。所有 worker 每次認證都讀取共享檔案，修改密碼後立即生效，無需重啟；其他瀏覽器的舊 session 在下一次請求時失效。runtime 不修改 `.env`。只更新程式而略過升級腳本時，可以從舊環境憑據初始化 state，但仍需管理員完成 `.env` 清理。
 
-登入限速跨 worker 共用 `state/login_attempts.json`，預設 600 秒內失敗 5 次即封鎖該 IP 900 秒，回傳 HTTP 429 與 `Retry-After`；成功登入清除該 IP 紀錄。可用 `LOGIN_MAX_FAILURES`、`LOGIN_WINDOW_SECONDS`、`LOGIN_LOCKOUT_SECONDS` 覆蓋。只採用 `request.remote_addr`（可信代理模式下由 ProxyFix 解析），不自行相信 X-Forwarded-For。共用 IP 的使用者也會共用限額。
+登入與 `/change-password` 驗證目前密碼共用跨 worker 的 `state/login_attempts.json` 限速，預設 600 秒內失敗 5 次即封鎖該 IP 900 秒，回傳 HTTP 429 與 `Retry-After`；成功後清除該 IP 紀錄。密碼雜湊在鎖外執行並限制跨 worker 並行，避免登入洪泛佔滿 worker、拖慢 `/s/` 訂閱。可用 `LOGIN_MAX_FAILURES`、`LOGIN_WINDOW_SECONDS`、`LOGIN_LOCKOUT_SECONDS` 覆蓋。只採用 `request.remote_addr`（可信代理模式下由 ProxyFix 解析），不自行相信 X-Forwarded-For。共用 IP 的使用者也會共用限額。
 
 systemd 使用專用 `clashyaml:clashyaml`，無登入 shell。程式、預設 YAML、venv 由 root 擁有，服務唯讀；五個 runtime 目錄由服務擁有、mode 700，檔案 mode 600。`.env` 由 root 管理、mode 600，由 systemd 讀取後傳入環境。服務設定 `UMask=0077`、`NoNewPrivileges=true`、`PrivateTmp=true`；若使用低於 1024 的連接埠，只授予綁定低連接埠所需 capability。
 
@@ -353,9 +357,9 @@ HOURS 配置優先；未配置時 UPLOAD / OUTPUT 回退舊 `FILE_RETENTION_DAYS
 
 ## 升級保護與回滾
 
-已有安裝請使用 `update.sh` 或 `remote-update.sh`；`install.sh` 會拒絕覆蓋已有應用或 `.env`。本地升級必須從獨立的新版本原始碼目錄執行，不能在 `/opt/clash-yaml-manager` 原地執行。`remote-update.sh` 使用獨立臨時目錄，下載失敗不執行升級。
+已有安裝請使用 `update.sh` 或 `remote-update.sh`；`install.sh` 會先詢問連接埠與密碼再複製檔案，拒絕覆蓋已有 `.env` 或認證狀態的安裝，首次安裝在寫入 `.env` 前中斷或依賴失敗後可直接重試。本地升級必須從獨立的新版本原始碼目錄執行，不能在 `/opt/clash-yaml-manager` 原地執行。`remote-update.sh` 使用獨立臨時目錄，下載失敗不執行升級。
 
-新版 direct／remote updater 先取得共同 Deployment Guard，並在副作用前驗證 Sidecar opt-in 設定；預設 OFF，沒有 Sidecar 收集。升級前會檢查原始碼語法、既有 `.env`、連接埠、固定 SECRET_KEY 及必要工具；備份程式、templates、static、部署腳本與共用 helper、requirements、venv、`.env`、預設 YAML、帳戶標記和原 systemd service。備份放在腳本輸出的 `/root/clash-yaml-manager-update-backup-*` 私有目錄。接著更新依賴並 `pip check`，再確認專用帳戶、停止服務、備份既有 state，先提交認證雜湊再原子刪除舊憑據，然後複製程式、修復所有權與權限、daemon-reload、重啟並檢查本機 HTTP 回應。備份 venv 需要額外磁碟空間。依賴仍在現有 venv 更新，失敗可能部分改動依賴；尚未實作完整 staging 或自動回滾。
+新版 direct／remote updater 先取得共同 Deployment Guard，並在副作用前驗證 Sidecar opt-in 設定；預設 OFF，沒有 Sidecar 收集。升級前會檢查原始碼語法、既有 `.env`、連接埠、固定 SECRET_KEY 及必要工具；備份程式、`mihomo-manifest.json`、templates、static、部署腳本與共用 helper、requirements、venv、`.env`、預設 YAML、帳戶標記和原 systemd service。備份放在腳本輸出的 `/root/clash-yaml-manager-update-backup-*` 私有目錄。接著更新依賴並 `pip check`，再確認專用帳戶、停止服務、備份既有 state，先提交認證雜湊再原子刪除舊憑據，然後複製程式、修復所有權與權限、daemon-reload、重啟並檢查本機 HTTP 回應；若在共用函式內失敗會印出回滾說明，且若重啟或健康檢查失敗會還原本次寫入的 `INSTALLATION.json`，避免重跑 `remote-update.sh` 誤報已為最新。備份 venv 需要額外磁碟空間。依賴仍在現有 venv 更新，失敗可能部分改動依賴；尚未實作完整 staging 或自動回滾。
 
 新版的安裝與升級會等待應用就緒：在約 30 秒期限內每秒重試公開的 `/healthz`，只有 HTTP 200 且 systemd active 才報告完成。失敗會顯示服務狀態與最近日誌，升級備份保留供手動回滾。v1.0.2 未包含此修復；新版的部署環境需 Python ≥3.10（Gunicorn ≥25.1.0）。
 

@@ -150,7 +150,10 @@ def check_installation(package, manifest, budget):
         schema.timestamp(installation['installed_at'])
         schema.require(installation['source'] == ('github-release' if installation['channel'] == 'stable' else 'github-main'), 'SOURCE_IDENTITY_MISMATCH')
         marker, _, _ = io.stream(blobs, files['configuration/.service-account']['blob'], budget, stored=True, limit=128)
-        schema.require(marker in (b'clashyaml', b'clashyaml\n'), 'ACCOUNT_ROLE_MISMATCH')
+        # scripts/deploy-common.sh writes "clashyaml:<uid>:<gid>\n"; bind it to the declared service role.
+        service = manifest['account_roles']['service']
+        expected = f"{service['name']}:{service['uid']}:{service['gid']}\n".encode('ascii')
+        schema.require(service['name'] == 'clashyaml' and marker == expected, 'ACCOUNT_ROLE_MISMATCH')
 
 
 def create(source):

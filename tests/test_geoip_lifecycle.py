@@ -230,4 +230,4 @@ def test_settings_oversized_request_recovers_on_settings_page(web,logged_in,read
     before=web.geoip_store.path.read_bytes();web.app.config['MAX_CONTENT_LENGTH']=1024
     response=post(logged_in,'/settings/upload',{'geoip_file':(io.BytesIO(b'x'*2048),'big.mmdb')})
     assert response.status_code==303 and response.headers['Location'].endswith('/settings')
-    assert b'GeoIP upload too large' in logged_in.get('/settings').data and web.geoip_store.path.read_bytes()==before
+    assert 'GeoIP 上傳檔案過大' in logged_in.get('/settings').text and web.geoip_store.path.read_bytes()==before

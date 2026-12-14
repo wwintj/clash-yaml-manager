@@ -52,6 +52,18 @@ def run_once(store, default_path, clock=None):
                         result = 'error' if store.record_refresh_error(entry, failed, error.code, clock) else 'conflict'
                 except GenerationError:
                     result = 'error' if store.record_refresh_error(entry, identifiers, 'generation', clock) else 'conflict'
+                except Exception as error:
+                    # A subscription-local fault (e.g. a missing or unsafe cached payload)
+                    # must not stop every later subscription. Record backoff so it leaves
+                    # the head of the oldest-first queue. If even that registry write
+                    # fails, the state is globally unhealthy: fail closed as before.
+                    try:
+                        recorded = store.record_refresh_error(entry, identifiers, 'generation', clock)
+                    except Exception:
+                        raise error from None
+                    result = 'error' if recorded else 'conflict'
+                    # Never log exception text: it may contain URLs or credentials.
+                    LOGGER.error('Auto refresh subscription=%s failed with a local state error.', entry['id'])
                 else:
                     result = 'cached' if any(s['using_cache'] for s in refreshed['sources'] if s['id'] in identifiers) else 'success'
                 LOGGER.info('Auto refresh subscription=%s sources=%d result=%s', entry['id'], len(identifiers), result)

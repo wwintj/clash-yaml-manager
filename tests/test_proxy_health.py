@@ -265,7 +265,7 @@ def test_proxy_state_write_failure_restores_old_and_fixed(web,logged_in,monkeypa
     entry=create(web,logged_in); store=web.fixed_subscriptions; key=entry['id']
     worker=ProxyHealth(store); worker.settings(key,'manual',True)
     before=worker.path.read_bytes(); fixed=store.path.read_bytes()
-    monkeypatch.setattr(ManagedMihomo,'status',lambda self:dict(status='COMPATIBLE'))
+    monkeypatch.setattr(ManagedMihomo,'status',lambda self,**kw:dict(status='COMPATIBLE'))
     monkeypatch.setattr(source_fetch,'_resolve',public_resolver)
     monkeypatch.setattr(mihomo_probe,'run',lambda binary,nodes,settings,state:{
         n['fingerprint']:dict(kind='success',error=None,latency_ms=5) for n in nodes})
@@ -318,7 +318,7 @@ def test_web_auth_csrf_engine_status_and_no_secret_html(web,logged_in,monkeypatc
         assert logged_in.post(root+operation).status_code==303
     assert not worker.path.exists()
     assert post(logged_in,root+'settings',{'mode':'manual','scope':'global'}).status_code==303
-    monkeypatch.setattr(ManagedMihomo,'status',lambda self:dict(status='COMPATIBLE',
+    monkeypatch.setattr(ManagedMihomo,'status',lambda self,**kw:dict(status='COMPATIBLE',
         required='v1.19.31',installed='v1.19.31',architecture='arm64'))
     monkeypatch.setattr(source_fetch,'_resolve',public_resolver)
     monkeypatch.setattr(mihomo_probe,'run',lambda binary,nodes,settings,state:{
@@ -330,3 +330,25 @@ def test_web_auth_csrf_engine_status_and_no_secret_html(web,logged_in,monkeypatc
     for secret in (LINK.encode(),entry['token'].encode(),b'example.com',b'11111111-1111-4111-8111-111111111111'):
         assert secret not in section and secret not in worker.path.read_bytes()
     assert b'v1.19.31' in section
+
+
+
+def test_proxy_check_maps_node_health_error_to_unavailable(store, base, observer, monkeypatch):
+    entry = save(store, base)
+    worker = observer['worker']
+    worker.settings(entry['id'], 'manual', True)
+    monkeypatch.setattr(node_health, 'extract', lambda *a, **kw: (_ for _ in ()).throw(node_health.HealthError('unavailable')))
+    with pytest.raises(ProxyHealthError) as error:
+        worker.check(entry['id'])
+    assert error.value.code == 'unavailable'
+
+
+def test_fixed_edit_page_checks_engine_without_executing_mihomo(web, logged_in, monkeypatch):
+    entry = create(web, logged_in)
+    seen = []
+    def status(self, verify_execution=True):
+        seen.append(verify_execution)
+        return dict(status='COMPATIBLE', required='v1.19.31', installed='v1.19.31', architecture='amd64')
+    monkeypatch.setattr(ManagedMihomo, 'status', status)
+    assert logged_in.get(f'/fixed-subscriptions/{entry["id"]}/edit').status_code == 200
+    assert seen == [False]

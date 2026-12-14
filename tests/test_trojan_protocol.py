@@ -272,3 +272,9 @@ def test_common_client_export_parameters():
     assert 'headerType' not in node and node.get('network', 'tcp') == 'tcp'
     assert parser.parse_trojan_link(TROJAN + '?insecure=0', 'Test')['skip-cert-verify'] is False
     assert parser.parse_trojan_link(TROJAN + '?allowInsecure=1&insecure=1', 'Test')['skip-cert-verify'] is True
+
+
+
+def test_trojan_query_preserves_literal_plus():
+    node = parser.parse_trojan_link(TROJAN + '?type=ws&path=/a+b', 'Test')
+    assert node['ws-opts']['path'] == '/a+b'

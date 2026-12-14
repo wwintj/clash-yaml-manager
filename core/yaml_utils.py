@@ -12,6 +12,7 @@ from types import FunctionType, SimpleNamespace
 from core import policy_engine, node_update
 
 from ruamel.yaml import YAML
+from ruamel.yaml.comments import CommentedSeq
 from ruamel.yaml.error import YAMLError
 
 # ==========================================
@@ -399,6 +400,22 @@ def ensure_group_exists(data: Dict[str, Any], group_name: str, group_type: str =
     )
 
 
+def unshare_group_proxy_lists(data: Dict[str, Any]) -> None:
+    """Give every proxy-group its own `proxies` list before in-place edits.
+
+    The ruamel round-trip loader maps a YAML anchor (`&base`) and all of its
+    aliases (`*base`) to the same Python list. Editing one group's list in place
+    would silently change every group sharing it (e.g. HK nodes leaking into JP).
+    """
+    seen = set()
+    for group in data.get("proxy-groups", []):
+        if not isinstance(group, dict) or not isinstance(group.get("proxies"), list):
+            continue
+        if id(group["proxies"]) in seen:
+            group["proxies"] = CommentedSeq(list(group["proxies"]))
+        seen.add(id(group["proxies"]))
+
+
 def add_node_to_group(data: Dict[str, Any], group_name: str, node_name: str) -> None:
     """将节点加入指定策略组，自动去重。"""
     for group in data.get("proxy-groups", []):
@@ -496,6 +513,7 @@ def transform_yaml_config(data, new_nodes, countries, special_groups=None, polic
             data["proxies"] = []
         if "proxy-groups" not in data or not isinstance(data["proxy-groups"], list):
             data["proxy-groups"] = []
+        unshare_group_proxy_lists(data)
 
         # In Merge a proxy can legitimately have a legacy flag-looking name.
         # Its references/rule targets must not be mistaken for corrected groups.

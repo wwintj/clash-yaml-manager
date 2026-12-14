@@ -100,7 +100,10 @@ def test_mixed_refresh_failures_keep_last_good(store,base,response,clock,bad):
     slug=store.slug(entry);good=store.snapshot(entry['id'])[1];item=entry['sources'][1]
     cache=store._payload(entry,item['id'])
     if bad=='network':response['error']='connection'
-    else:response['payload']=mixed+b'\n'+{'unsupported':b'tuic://TEST_ONLY@example.com',
+    elif bad=='unsupported':
+        # Zero supported nodes (only unsupported protocol lines) must still fail and keep cache.
+        response['payload']=b'tuic://TEST_ONLY@example.com'
+    else:response['payload']=mixed+b'\n'+{
         'plugin':(SS+'?plugin=TEST_ONLY_exec').encode(),'parse':b'ss://invalid'}[bad]
     clock.now=item['next_refresh_at']
     from core import auto_refresh
@@ -110,6 +113,22 @@ def test_mixed_refresh_failures_keep_last_good(store,base,response,clock,bad):
     assert store.snapshot(entry['id'])[1]==good and store._payload(current,item['id'])==cache
     assert current['sources'][1]['using_cache'] and current['sources'][1]['consecutive_failures']==1
     assert current['sources'][1]['next_refresh_at']==clock.now+300
+
+
+def test_mixed_refresh_skips_unsupported_uri_without_leaking(store,base,response,clock):
+    mixed=(vmess(ps='US-VM')+'\n'+LINK+'#London-VL\n'+TROJAN+'#Tokyo-TJ\n'+SS+'#Singapore-SS').encode()
+    response['payload']=mixed
+    entry=external_save(store,base,sources=[remote(refresh_interval_seconds=900)],clock=clock)
+    item=entry['sources'][1]
+    response['payload']=mixed+b'\ntuic://TEST_ONLY@example.com'
+    clock.now=item['next_refresh_at']
+    from core import auto_refresh
+    assert auto_refresh.run_once(store,base,clock)==0
+    current=store.get(entry['id'])
+    source=current['sources'][1]
+    assert not source['using_cache'] and source['consecutive_failures']==0
+    assert source['warnings']==['1 unsupported proxies skipped']
+    assert 'TEST_ONLY' not in json.dumps(current)
 
 
 def test_v121_update_preserves_runtime_and_copies_new_core_modules(deployment,response):

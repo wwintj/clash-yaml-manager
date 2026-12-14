@@ -65,8 +65,14 @@ def _raw(text, country_lookup=None):
     lines = [line.strip() for line in text.splitlines() if line.strip() and not line.lstrip().startswith('#')]
     if not lines:
         raise SourceError('empty')
-    if any(not line.startswith(parser.SUPPORTED_URI_SCHEMES) for line in lines):
-        raise SourceError('invalid')
+    # Provider lists commonly mix in status lines (e.g. STATUS=...) or schemes
+    # this tool does not generate (tuic://, ssr://, anytls://). Skip and count
+    # them like unsupported Clash proxy types instead of rejecting the source.
+    supported = [line for line in lines if line.startswith(parser.SUPPORTED_URI_SCHEMES)]
+    skipped = len(lines) - len(supported)
+    lines = supported
+    if not lines:
+        raise SourceError('empty')
     # Parse individually so duplicate failures retain a fixed, specific error code.
     results = []
     for index, line in enumerate(lines, 1):
@@ -76,7 +82,10 @@ def _raw(text, country_lookup=None):
             raise SourceError('invalid') from None
         results.append(dict(nodes=[node], node_names=[name], errors=[], countries=[
             dict(node_name=name, code=info['code'], group=info['group'])]))
-    return combine(results)
+    result = combine(results)
+    if skipped:
+        result['warnings'] = [f'{skipped} unsupported proxies skipped']
+    return result
 
 
 def _clash(data, country_lookup=None):

@@ -10,7 +10,7 @@ from core import generator, health_schedule, refresh_schedule
 from core.fixed_subscriptions import GenerationError
 from core.node_health import NodeHealth, HealthError, PROBE_MESSAGES
 from core.proxy_health import ProxyHealth, ProxyHealthError, DEFAULT_PROBE
-from core.settings_status import probe_fields
+from core.settings_status import engine_status, probe_fields
 from core.source_errors import SourceError, message
 from core.source_parser import MAX_PAYLOAD
 from core.ui import DISPLAY_LABELS as LABELS
@@ -87,8 +87,15 @@ def blueprint(store, base_context, login_required, default_yaml, special_groups,
     def proxy_display(key, endpoint):
         def utc(at):
             return '—' if at is None else datetime.fromtimestamp(at, timezone.utc).strftime('%Y-%m-%d %H:%M UTC')
-        engine = (proxy_health.engine.status() if proxy_health else
-                  dict(status='BROKEN',required='v1.19.31',installed=None,architecture='unknown'))
+        if proxy_health:
+            # Non-executing pin/metadata check (same contract as Settings): GET
+            # must never hash and exec mihomo -v on every page view.
+            engine = engine_status(proxy_health.engine)
+            engine.setdefault('required', 'v1.19.31')
+            engine.setdefault('installed', '—')
+            engine.setdefault('architecture', 'unknown')
+        else:
+            engine = dict(status='BROKEN',required='v1.19.31',installed=None,architecture='unknown')
         if proxy_health is None:
             return dict(engine=engine,unavailable='代理健康狀態無法使用。',global_settings=DEFAULT_PROBE)
         try:

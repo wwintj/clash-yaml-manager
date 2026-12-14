@@ -610,3 +610,19 @@ def test_post_publication_fsync_failure_retains_result(offline, monkeypatch):
     assert result['collection_status'] == 'FAILED' and result['publication_status'] == 'PUBLISHED'
     assert result['cleanup_status'] == 'NOT_ATTEMPTED_PUBLISHED' and result['retained_destination'] is True
     assert offline[1].exists()
+
+
+
+def test_policy_accepts_every_lock_and_marker_the_app_writes():
+    """A real install always has these; UNEXPECTED_COMPONENT made STRICT fail on every upgrade."""
+    import re
+    names = set()
+    for path in [ROOT / 'app.py', *sorted((ROOT / 'core').glob('*.py'))]:
+        names |= set(re.findall(r"'([a-z_]+\.lock)'", path.read_text(encoding='utf-8')))
+    names -= {'mihomoctl.lock', 'httpsctl.lock'}  # outside state/ (bin/, install root)
+    assert names <= collector.LOCKS
+    for name in names:
+        assert collector.policy(('state', name)) == ('file', 'LOCK_NOT_COLLECTED', False)
+    assert collector.policy(('state', '.last_cleanup')) == ('file', 'EPHEMERAL_NOT_COLLECTED', False)
+    from core import geoip_store
+    assert collector.MAX_FILE_BYTES >= geoip_store.MAX_DATABASE

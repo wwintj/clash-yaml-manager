@@ -73,13 +73,15 @@ class AuthStore:
         return self._read()
 
     def authenticate(self, password):
-        with file_lock(self.lock_path):
-            value = self._read()
-            try:
-                accepted = check_password_hash(value['password_hash'], password)
-            except (ValueError, TypeError, AttributeError):
-                raise StateError('认证状态无法校验，请检查运行环境。') from None
-            return value if accepted else None
+        # Atomic replace gives a complete snapshot without auth.lock; never hold
+        # the lock during the deliberately slow hash. A concurrent password change
+        # bumps auth_version, which revokes a session built from the old snapshot.
+        value = self._read()
+        try:
+            accepted = check_password_hash(value['password_hash'], password)
+        except (ValueError, TypeError, AttributeError):
+            raise StateError('认证状态无法校验，请检查运行环境。') from None
+        return value if accepted else None
 
     def change_password(self, current, new, expected_version, expected_instance):
         if not isinstance(new, str) or not new:

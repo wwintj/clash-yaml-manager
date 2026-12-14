@@ -74,3 +74,53 @@ def test_process_shared_failures(tmp_path):
         process.join(10)
         assert process.exitcode == 0
     assert LoginLimiter(tmp_path).retry_after('192.0.2.1') > 0
+
+
+
+def test_limiter_lock_is_not_held_while_password_is_verified(tmp_path):
+    import threading
+    limiter, other = LoginLimiter(tmp_path), LoginLimiter(tmp_path)
+    seen = []
+    def verify():
+        worker = threading.Thread(target=lambda: seen.append(other.retry_after('192.0.2.9')))
+        worker.start(); worker.join(2)
+        assert not worker.is_alive(), 'limiter lock held during hashing'
+        return None
+    assert limiter.attempt('192.0.2.1', verify) == (None, 0)
+    assert seen == [0]
+
+
+def test_reservation_bounds_concurrent_guesses_and_success_clears(tmp_path):
+    now = [1000.0]
+    limiter = LoginLimiter(tmp_path, max_failures=2, clock=lambda: now[0])
+    nested = []
+    def first():
+        # A concurrent attempt from the same IP sees the in-flight reservation.
+        nested.append(limiter.attempt('192.0.2.1', lambda: None))
+        return None
+    # Hashing slot is held by the outer attempt, so the nested one cannot hash;
+    # its reservation is released and it is not counted as a failure.
+    assert limiter.attempt('192.0.2.1', first) == (None, 0)
+    assert nested == [(None, 1)]
+    assert limiter.attempt('192.0.2.1', lambda: None) == (None, 900)
+    assert limiter.attempt('192.0.2.1', lambda: pytest.fail('locked')) == (None, 900)
+
+
+def test_busy_hash_slot_returns_retry_without_counting(tmp_path, monkeypatch):
+    from core import rate_limit
+    from core.state import file_lock
+    monkeypatch.setattr(rate_limit, 'HASH_WAIT_SECONDS', 0.05)
+    limiter = LoginLimiter(tmp_path)
+    with file_lock(limiter.hash_lock_path):
+        assert limiter.attempt('192.0.2.1', lambda: pytest.fail('must not hash')) == (None, 1)
+    assert json.loads(limiter.path.read_text())['ips'] == {}
+
+
+def test_verification_error_releases_reservation(tmp_path):
+    limiter = LoginLimiter(tmp_path, max_failures=1)
+    def broken():
+        raise StateError('auth unavailable')
+    with pytest.raises(StateError):
+        limiter.attempt('192.0.2.1', broken)
+    assert json.loads(limiter.path.read_text())['ips'] == {}
+    assert limiter.attempt('192.0.2.1', lambda: True) == (True, 0)

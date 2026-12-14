@@ -286,3 +286,15 @@ def test_web_version_comes_from_version_file(web, client):
     from conftest import ROOT
     assert web.APP_VERSION == (ROOT / 'VERSION').read_text().strip()
     assert ('Clash YAML Manager v' + web.APP_VERSION) in client.get('/').get_data(as_text=True)
+
+
+
+def test_change_password_rate_limits_wrong_current_password(web, logged_in):
+    for _ in range(4):
+        response = post(logged_in, '/change-password', {'current_password': 'wrong',
+                                                        'new_password': 'new-1', 'confirm_password': 'new-1'})
+        assert response.status_code == 302
+    fifth = post(logged_in, '/change-password', {'current_password': 'wrong',
+                                                 'new_password': 'new-1', 'confirm_password': 'new-1'})
+    assert fifth.status_code == 429 and int(fifth.headers['Retry-After']) > 0
+    assert web.auth_store.authenticate('test 密码')

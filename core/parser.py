@@ -4,7 +4,7 @@ import ipaddress
 import json
 import re
 import urllib.parse
-from typing import Any, Dict, Tuple
+from typing import Any, Dict, List, Tuple
 
 # ==========================================
 # 国家代码与策略组映射字典
@@ -171,6 +171,43 @@ def parse_vmess_link(link: str, display_name: str) -> Dict[str, Any]:
     return node
 
 
+SUPPORTED_TRANSPORTS = frozenset({'tcp', 'ws', 'http', 'h2', 'grpc', 'xhttp'})
+
+
+def _parse_uri_query(query: str, *, strict: bool = False, max_fields: int = 64) -> List[Tuple[str, str]]:
+    """Parse URI query parameters with percent-decoding only (preserve literal '+')."""
+    if not query:
+        return []
+    fields = query.split('&')
+    if strict and len(fields) > max_fields:
+        raise ValueError
+    pairs: List[Tuple[str, str]] = []
+    for field in fields:
+        if not field:
+            if strict:
+                raise ValueError
+            continue
+        key, equal, value = field.partition('=')
+        if not equal:
+            if strict:
+                raise ValueError
+            continue
+        if not strict and value == '':
+            continue
+        pairs.append((
+            urllib.parse.unquote(key, errors='strict' if strict else 'replace'),
+            urllib.parse.unquote(value, errors='strict' if strict else 'replace'),
+        ))
+    return pairs
+
+
+def _query_first(query: str) -> Dict[str, str]:
+    qs: Dict[str, str] = {}
+    for key, value in _parse_uri_query(query, strict=False):
+        qs.setdefault(key, value)
+    return qs
+
+
 def parse_vless_link(link: str, display_name: str) -> Dict[str, Any]:
     """解析 vless:// 分享链接，返回 Clash/Mihomo proxies 可用的 dict。"""
     try:
@@ -271,6 +308,8 @@ def add_transport_opts(node: Dict[str, Any], path: str, host: str, *, header_typ
         node["http-opts"] = http_opts
     elif network == "http":
         node["network"] = network = "h2"
+    elif network == "splithttp":
+        node["network"] = network = "xhttp"
     if network == "grpc" and path:
         node["grpc-opts"] = {"grpc-service-name": path}
     elif network == "h2":
@@ -301,6 +340,8 @@ def add_transport_opts(node: Dict[str, Any], path: str, host: str, *, header_typ
             xhttp_opts["mode"] = mode
         if xhttp_opts:
             node["xhttp-opts"] = xhttp_opts
+    if node.get("network", "tcp") not in SUPPORTED_TRANSPORTS:
+        raise ValueError("不支持的传输方式。")
 
 
 def parse_vmess_node(link: str, display_name: str) -> Dict[str, Any]:
@@ -317,11 +358,25 @@ def parse_vmess_node(link: str, display_name: str) -> Dict[str, Any]:
 def parse_vless_node(link: str, display_name: str) -> Dict[str, Any]:
     """parse_vless_link 保持 v1.2.1 原样；在其结果上补全 flow、证书校验与传输选项。"""
     node = parse_vless_link(link, display_name)
-    qs = urllib.parse.parse_qs(urllib.parse.urlparse(link).query)
+    qs = _query_first(urllib.parse.urlparse(link).query)
 
     def get_qs(key: str) -> str:
-        return qs.get(key, [""])[0]
+        return qs.get(key, "")
 
+    if node.get("tls"):
+        if get_qs("sni"):
+            node["servername"] = get_qs("sni")
+        if "reality-opts" in node:
+            if get_qs("pbk"):
+                node["reality-opts"]["public-key"] = get_qs("pbk")
+            if get_qs("sid"):
+                node["reality-opts"]["short-id"] = get_qs("sid")
+    if node.get("network") == "ws" and "ws-opts" in node:
+        # parse_vless_link uses parse_qs (which turns '+' into ' '); restore literal '+'.
+        if get_qs("path"):
+            node["ws-opts"]["path"] = get_qs("path")
+        if get_qs("host"):
+            node["ws-opts"]["headers"] = {"Host": get_qs("host")}
     if get_qs("flow"):
         node["flow"] = get_qs("flow")
     if node.get("tls") and "1" in (get_qs("allowInsecure"), get_qs("insecure")):
@@ -410,8 +465,7 @@ def parse_trojan_link(link: str, display_name: str) -> Dict[str, Any]:
             raise ValueError
         node = dict(name=display_name, type='trojan', server=server, port=parse_port(parsed.port),
                     password=password, udp=True, **{'skip-cert-verify': False})
-        pairs = urllib.parse.parse_qsl(parsed.query, keep_blank_values=True, strict_parsing=True,
-                                      errors='strict', max_num_fields=16)
+        pairs = _parse_uri_query(parsed.query, strict=True, max_fields=16)
         query = {}
         for key, value in pairs:
             if key not in TROJAN_QUERY_KEYS or key in query or not value:

@@ -415,3 +415,20 @@ def test_link_escape_rejected_by_unchanged_verifier_before_analysis(prepared):
     next(e for e in manifest['entries'] if e['path'] == 'venv/bin/python')['link_target'] = '../../../escape'
     (root / 'manifest.json').write_bytes(schema.canonical(manifest))
     refused(run(prepared), 'LINK_ESCAPE', 'PACKAGE_VERIFICATION_STARTED')
+
+
+
+@pytest.mark.parametrize('fixed_version', [1, 2, 5])
+def test_state_checks_accept_legacy_fixed_and_health_versions(fixed_version):
+    value = fixed_state()
+    value['version'] = fixed_version
+    if fixed_version == 1:
+        value['subscriptions'][SID].pop('sources')
+    files = {
+        'state/auth.json': json.dumps(AUTH).encode(),
+        'state/fixed_subscriptions.json': json.dumps(value).encode(),
+        HOME + '/base.yaml': b'proxies: []\nrules: []\n',
+        HOME + '/current.yaml': b'proxies: []\nrules: []\n',
+        'state/node_health.json': json.dumps({'version': 1, 'subscriptions': {SID: {'mode': 'manual', 'nodes': {}}}}).encode(),
+    }
+    assert data.state_checks(files, files) == 'PARTIAL_DATA_CLOSURE_NOT_BUSINESS_COMPATIBILITY'

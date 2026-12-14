@@ -267,3 +267,15 @@ def test_process_shared_read_mutation_races(store, base, action):
     if action in ('regenerate','delete'): assert store.resolve(store.slug(entry)) is None
     if action == 'save': assert b'Second' in store.resolve(store.slug(entry))
     assert json.loads(store.path.read_text())['version'] == 6
+
+
+
+def test_delete_succeeds_and_runs_auxiliary_cleanup_if_rmtree_fails(store, base, monkeypatch):
+    from core.node_health import NodeHealth
+    entry = save(store, base)
+    health = NodeHealth(store)
+    health.settings(entry['id'], 'manual')
+    monkeypatch.setattr(fixed.shutil, 'rmtree', lambda *a, **kw: (_ for _ in ()).throw(PermissionError('busy')))
+    deleted = store.action(entry['id'], 'delete')
+    assert deleted['id'] == entry['id'] and store.get(entry['id']) is None
+    assert entry['id'] not in health._read()[0]['subscriptions']

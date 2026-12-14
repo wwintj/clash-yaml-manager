@@ -294,3 +294,15 @@ def test_first_upload_metadata_failure_leaves_no_active_database(tmp_path,reader
     monkeypatch.setattr(geoip_store,'write_json',fail_after_replace)
     with pytest.raises(GeoIPError):database.upload('country.mmdb',io.BytesIO(b'SYNTHETIC:SG'))
     assert not database.path.exists() and not database.settings.exists() and database.status()=={'status':'Not installed'}
+
+
+
+@pytest.mark.parametrize('readonly', [False, True])
+def test_concurrent_readers_share_the_lock_but_writer_excludes(database, readers, readonly):
+    def detected():
+        with database.lookup('literal-ip', readonly=readonly) as lookup:
+            return parser.parse_batch_nodes('Opaque|' + link(), country_lookup=lookup)['preview'][0]['country']
+    with database._shared_lock():  # another reader is hashing the database
+        assert detected() == 'SG'
+    with file_lock(database.lock, blocking=False):  # an upload/remove transaction
+        assert detected() == 'UNKNOWN'  # documented fail-open while replacing

@@ -476,6 +476,9 @@ class Manager:
                 raise Error('Unsafe deployment directory.')
         else:
             path.mkdir(mode=mode)
+            # Explicitly apply mode regardless of host umask (e.g. 027) so nginx
+            # workers can traverse the ACME webroot.
+            os.chmod(path, mode)
             os.chown(path,self.uid,self.gid)
             self.sync_dir(path.parent)
 

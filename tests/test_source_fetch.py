@@ -223,3 +223,11 @@ def test_connect_falls_back_to_next_approved_address(monkeypatch):
     connection = fetcher._PinnedConnection('http', 'source.example', 80, addresses[:1], time.monotonic() + 5)
     with pytest.raises(ConnectionRefusedError):
         connection.connect()
+
+
+
+@pytest.mark.parametrize('address', ['64:ff9b::a9fe:a9fe', '64:ff9b::a00:1', '64:ff9b:1::a00:1'])
+def test_nat64_transition_addresses_rejected(address):
+    with pytest.raises(SourceError) as error:
+        fetcher._public(address)
+    assert error.value.code == 'address'

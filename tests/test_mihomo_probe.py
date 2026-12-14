@@ -259,3 +259,15 @@ def test_16_concurrent_probes_and_unique_secret_per_batch(monkeypatch,tmp_path,f
     monkeypatch.setattr(probe,'probe_one',lambda *a:dict(kind='success',error=None,latency_ms=1))
     probe.run_batch(Path('/fake'),[node(33)],DEFAULT_PROBE,tmp_path,time.monotonic()+200)
     assert len(set(fake_batch['secrets']))==2
+
+
+
+@pytest.mark.parametrize('timeout_ms', [1000, 5000, 15000])
+def test_batch_deadline_fits_every_node_timing_out(timeout_ms):
+    settings = dict(DEFAULT_PROBE, timeout_ms=timeout_ms)
+    nodes = [node(i) for i in range(probe.BATCH_SIZE)]
+    deadline = probe.batch_deadline(nodes, settings, whole_deadline=10_000, now=0)
+    rounds = -(-len(nodes) // probe.WORKERS)
+    # Worst case: every worker runs `rounds` full timeouts after startup.
+    assert deadline - probe.BATCH_SECONDS >= rounds * timeout_ms / 1000
+    assert probe.batch_deadline(nodes, settings, whole_deadline=60, now=0) == 60

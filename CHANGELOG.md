@@ -2,6 +2,35 @@
 
 ## Unreleased
 
+### Fixed
+
+- 外部來源的 Raw／Base64 訂閱中，狀態行（例如 `STATUS=剩餘流量`）或不支援的協定（例如 `tuic://`、`ssr://`、`anytls://`）不再讓整份訂閱失敗；這些行會被略過並顯示略過數量，與 Clash YAML 來源一致。只有沒有任何支援節點時才視為錯誤；支援協定但格式錯誤的連結仍會讓來源失敗。
+- 自動重新整理時，單一固定訂閱的本機狀態錯誤（例如快取檔遺失或權限不符）不再中斷整輪掃描並永久阻擋其他訂閱；該訂閱會記錄錯誤並進入退避，其他訂閱照常更新。若連錯誤紀錄都無法寫入，仍維持原本的安全失敗。
+- 「變更管理密碼」視窗不再因點擊背景或按 Esc 而關閉，只能透過右上角 X、取消或提交關閉，避免輸入內容遺失。
+- 自訂 YAML 中以錨點（`&base`／`*base`）共用 `proxies` 清單的策略組，產生時不再互相混入彼此的節點；每個策略組會各自處理。
+- GeoIP 讀取改用共享鎖：自動重新整理、健康策略同步與 Diff Preview 同時讀取時不再互相排斥，避免以空的 GeoIP 結果產生並保存錯誤的國家分組。
+- 完整代理健康檢查的每批時間預算改依探測逾時與節點數計算；選擇 15 秒逾時時，即使大部分節點逾時也會記錄結果，而不是整批回報「探測引擎無法完成」。整體 235 秒上限不變。
+- 修正 VLESS／Trojan 分享連結查詢參數中的 `+` 被轉成空白字元的問題（例如 `path=/a+b`），與 Hysteria2 行為一致；VMess／VLESS 支援將 `splithttp` 對應為 `xhttp`，並明確拒絕 Mihomo 不支援的傳輸方式（如 `kcp`、`quic`），避免靜默改走純 TCP。
+- 修正節點名稱國家偵測誤判：`CN2`（如 `CN2 GIA`）不再被判為中國，裸代碼 `AI`、`TG` 不再誤判為安圭拉或多哥而導致正常節點衝突歸類為未知（完整國名、國旗與手動 `AI|`／`TG|` 仍有效）。
+- 固定訂閱編輯頁改以唯讀中繼資料檢查受管 Mihomo 狀態，不再於每次 GET 時雜湊並執行 `mihomo -v`；代理健康檢查遇到節點設定解析錯誤時改回報「無法使用」而非誤報引擎錯誤；刪除訂閱時若移除舊目錄失敗不再回傳 503 或跳過健康狀態清理。
+- 修正介面遺漏的繁體中文顯示與 413 處理：產生 YAML 失敗重繪（HTTP 400）保留前端翻譯表；補齊 Hysteria2 與 GeoIP 過大錯誤的繁體中文提示；`/parse-nodes` 過大請求改回傳 JSON 413、固定訂閱過大請求留在原表單頁。
+
+### Security
+
+- 登入時的密碼雜湊不再於持有登入限速鎖與認證鎖期間執行，且所有 worker 同時最多只進行一次雜湊；並行的登入請求短暫等待後回應 429，避免大量登入請求佔滿 Gunicorn worker、拖慢固定訂閱連結。每個 IP 的嘗試次數上限維持不變。
+- `/change-password` 驗證目前密碼改納入既有登入限速器，防止濫用已登入工作階段暴力猜測目前密碼。
+- 外部來源抓取的 SSRF 位址過濾新增拒絕 NAT64 過渡前綴（`64:ff9b::/96` 與 `64:ff9b:1::/48`）。
+- 將 Bootstrap 5.3.3 CSS／JS 完整內建於 `static/vendor/`，不再載入外部 jsDelivr CDN，並於 HTML 回應補上 `Content-Security-Policy`（`script-src 'self'`）、`X-Frame-Options: DENY` 與 `X-Content-Type-Options: nosniff`；同時移除未再使用的舊模板 `templates/index-backup.html` 與 `templates/index-cn.html`。
+
+### Deployment
+
+- `update.sh` 在共用部署函式（例如停止 timer、備份 state）內失敗時，現在也會顯示升級失敗、備份位置與回滾說明，並將 `mihomo-manifest.json` 納入升級備份；若重啟或健康檢查失敗，會還原本次寫入的 `INSTALLATION.json`，避免重跑 `remote-update.sh` 誤報「Already up to date」。
+- `uninstall.sh` 在選擇保留資料時，一併備份自訂的 `defaults/default.yaml`。
+- `mihomoctl.sh` 與 `httpsctl.sh` 建立共用目錄後顯式設定權限（`chmod`），避免嚴格 `umask`（如 `027`）導致服務帳戶或 Nginx 無法存取。
+- `install.sh` 先詢問連接埠與密碼，再複製程式與安裝依賴；首次安裝在提示時中斷或依賴安裝失敗後，可直接重新執行 `install.sh`，不再被誤判為「已有安裝」而無法重試。
+- 選用的升級 Sidecar（OPTIONAL／STRICT）現在接受每個實際安裝都有的 `state/.last_cleanup`、`state/cleanup.lock` 與新的 `state/login_hash.lock`，不再在 STRICT 模式下每次升級都失敗並使服務停止；單檔上限提高至 32 MiB，與 GeoIP 資料庫上限一致。
+- 離線恢復工具（開發預覽）的 Package 驗證改為接受安裝程式實際寫入的 `.service-account` 格式（`clashyaml:<uid>:<gid>`），並與宣告的服務帳戶比對；相容性評估亦接受合法的 v1–v5 固定訂閱狀態檔與 v1 健康狀態檔。
+
 ## v1.10.0 - 2026-10-24
 
 ### Changed

@@ -127,10 +127,11 @@ def startup_data(raw, suffix, prefix):
     return 'SCRIPT_DATA_NOT_EXECUTED'
 
 
-def load(raw, version):
+def load(raw, versions):
     require(len(raw) <= 1024 * 1024, 'STATE_BYTE_LIMIT')
     value = mapping(schema.parse(raw, canonical_required=False))
-    require(type(value.get('version')) is int and value['version'] == version, 'UNSUPPORTED_VERSION')
+    allowed = (versions,) if type(versions) is int else tuple(versions)
+    require(type(value.get('version')) is int and value['version'] in allowed, 'UNSUPPORTED_VERSION')
     return value
 
 
@@ -176,7 +177,8 @@ def schedules(value, health=False):
 def fixed(files):
     if 'state/fixed_subscriptions.json' not in files:
         return {}, set()
-    data = load(files['state/fixed_subscriptions.json'], 6)
+    data = load(files['state/fixed_subscriptions.json'], (1, 2, 3, 4, 5, 6))
+    version = data['version']
     entries = mapping(data.get('subscriptions'))
     retired = data.get('retired_tokens')
     require(type(retired) is list and len(retired) <= MAX_ITEMS)
@@ -193,6 +195,9 @@ def fixed(files):
         reserved.add(digest)
         home = 'state/fixed_subscriptions/' + key + '/' + entry['revision']
         require(all(home + '/' + name in files for name in ('base.yaml', 'current.yaml')), 'MISSING_REFERENCE')
+        if version == 1:
+            require('sources' not in entry)
+            continue
         sources = entry.get('sources')
         require(type(sources) is list and 0 < len(sources) <= 64)
         seen = set()
@@ -204,7 +209,7 @@ def fixed(files):
             require((index == 0) == (item['type'] == 'manual') and (index != 0 or item['enabled']))
             if item['type'] != 'manual':
                 require(home + '/sources/' + item['id'] + '/payload.bin' in files, 'MISSING_REFERENCE')
-            if item['type'] == 'remote_url':
+            if item['type'] == 'remote_url' and version >= 3:
                 schedules(item)
         # Opaque YAML/cache contents are never parsed as code or claimed semantically compatible.
     return entries, set(retired)
@@ -252,9 +257,13 @@ def state_checks(current, archived):
         path = 'state/' + name
         if path not in current:
             continue
-        state = load(current[path], 2)
+        state = load(current[path], (1, 2))
         for key, entry in mapping(state.get('subscriptions')).items():
-            identifier(key); require(key in entries, 'MISSING_REFERENCE'); mapping(entry); schedules(entry, health=True)
+            identifier(key); require(key in entries, 'MISSING_REFERENCE'); mapping(entry)
+            if state['version'] >= 2:
+                schedules(entry, health=True)
+            else:
+                require(entry.get('mode') in ('off', 'manual'))
             nodes = mapping(entry.get('nodes'))
             require(len(nodes) <= 256)
             require(all(type(fp) is str and HASH.fullmatch(fp) for fp in nodes))

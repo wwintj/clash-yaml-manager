@@ -561,7 +561,10 @@ class FixedSubscriptions:
             entry['updated_at'] = time.time()
             self._commit(data)
             if action == 'delete':
-                shutil.rmtree(self._directories(key))
+                try:
+                    shutil.rmtree(self._directories(key))
+                except (OSError, StateError):
+                    logging.warning('固定订阅已删除，但清理目录失败，请检查 state/fixed_subscriptions 权限。')
             result = copy.deepcopy(entry)
         if action == 'delete':
             # Auxiliary cleanup must never roll back an authoritative deletion.

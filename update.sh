@@ -1,5 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
+# Run the ERR trap for failures inside shared deploy-common.sh functions too;
+# without errtrace, set -e exits there silently without the rollback guidance.
+set -o errtrace
 
 SERVICE_NAME="clash-yaml-manager"
 INSTALL_DIR="/opt/clash-yaml-manager"
@@ -109,7 +112,20 @@ umask 077
 TIMESTAMP="$(date +"%Y%m%d_%H%M%S")"
 BACKUP_DIR="$(mktemp -d "/root/${SERVICE_NAME}-update-backup-${TIMESTAMP}.XXXXXX")"
 
+INSTALL_INFO_UPDATED=false
 upgrade_failed() {
+  # errtrace also arms the trap inside command substitutions; report only once,
+  # from the main shell, which fails right after a failing substitution.
+  [[ "${BASHPID}" == "$$" ]] || return 0
+  # Revert INSTALLATION.json stamped by this failed run so remote-update.sh does
+  # not falsely report "Already up to date." while the service is still broken.
+  if [[ "${INSTALL_INFO_UPDATED}" == true ]]; then
+    if [[ -f "${BACKUP_DIR}/INSTALLATION.json" ]]; then
+      cp -a "${BACKUP_DIR}/INSTALLATION.json" "${INSTALL_DIR}/INSTALLATION.json" || true
+    else
+      rm -f "${INSTALL_DIR}/INSTALLATION.json" || true
+    fi
+  fi
   # BEGIN VERIFIED SIDECAR FAILURE REPORT
   if [[ "${CLASH_BACKUP_SIDECAR_MODE:-OFF}" != OFF ]]; then
     if [[ "${SIDECAR_INVOKED:-false}" != true ]]; then
@@ -143,7 +159,7 @@ echo "备份目录: ${BACKUP_DIR}"
 echo "正在备份当前安装目录..."
 mkdir -p "${BACKUP_DIR}"
 
-for item in VERSION INSTALLATION.json HTTPS_DEPLOYMENT.json app.py requirements.txt install.sh uninstall.sh update.sh remote-install.sh remote-update.sh httpsctl.sh mihomoctl.sh core templates static scripts venv .service-account; do
+for item in VERSION INSTALLATION.json HTTPS_DEPLOYMENT.json mihomo-manifest.json app.py requirements.txt install.sh uninstall.sh update.sh remote-install.sh remote-update.sh httpsctl.sh mihomoctl.sh core templates static scripts venv .service-account; do
   if [[ -e "${INSTALL_DIR}/${item}" ]]; then
     cp -a "${INSTALL_DIR}/${item}" "${BACKUP_DIR}/"
   fi
@@ -242,6 +258,7 @@ if [[ ! -f "${INSTALL_DIR}/.env" ]]; then
 fi
 
 echo "正在刷新 systemd 服务文件..."
+INSTALL_INFO_UPDATED=true
 "${INSTALL_DIR}/venv/bin/python" -c 'import sys; from core.install_info import finalize_install; finalize_install(sys.argv[1])' "${INSTALL_DIR}"
 repair_permissions
 write_service_unit

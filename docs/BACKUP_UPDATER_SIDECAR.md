@@ -130,7 +130,7 @@ TRUSTED_SCOPE_VERIFIED、Snapshot identity、digest 與 operation association �
 
 ## 預算與磁碟全域條件
 
-Collector 不變：512 entries、depth 8、16 MiB/file、64 MiB stored、256 MiB reads、
+Collector：512 entries、depth 8、32 MiB/file、64 MiB stored、256 MiB reads、
 10 秒合作式預算；Writer／Verifier／Catalog 也保留原上限。Adapter 的來源階段
 另受相同有界掃描／copy limits，為 generated metadata／manifest 預留空間，重讀
 新檔案 hash 並重新盤點 legacy；不截斷、不因超限省略後成功。最終 legacy 重查

@@ -195,7 +195,7 @@ writer、硬體故障或遠端 filesystem 的保證。操作者必須先確保�
 | --- | --- |
 | Entry count | 最多 512，包含受盤點 roots／entries、兩個 generated metadata 及預留 future Manifest；不遍歷 omitted descendants。 |
 | Depth | 最多 8 分段；entry path 同時服從 Manifest v1 canonical path／1,024 UTF-8 bytes 要求。 |
-| 每資料檔案 | 最多 16 MiB。 |
+| 每資料檔案 | 最多 32 MiB（與 App 的 GeoIP 資料庫上限一致）。 |
 | State JSON／INSTALLATION JSON | 最多 2 MiB，控制聲明／VERSION／marker 每項最多 16 KiB。 |
 | 合計 stored content | 最多 64 MiB，包含 payload、generated metadata 及保守預留的完整 2 MiB future Manifest。 |
 | Aggregate content reads | 最多 256 MiB，涵蓋 header 重讀、source copy 與前後 output hash；拒絕不截斷。 |

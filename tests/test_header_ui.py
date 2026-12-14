@@ -119,3 +119,11 @@ def test_login_page_has_no_authenticated_navigation(client):
     assert 'aria-current="page"' not in response.text
     assert '<label for="password" class="form-label">密碼</label>' in response.text
     assert '>登入</button>' in response.text
+
+
+def test_change_password_modal_ignores_backdrop_and_escape(logged_in):
+    html = logged_in.get('/').text
+    opening = html[html.index('id="changePasswordModal"') - 200:html.index('id="changePasswordModal"') + 300]
+    assert 'data-bs-backdrop="static"' in opening and 'data-bs-keyboard="false"' in opening
+    modal = html[html.index('id="changePasswordModal"'):]
+    assert 'class="btn-close' in modal and '取消' in modal  # explicit X and Cancel remain

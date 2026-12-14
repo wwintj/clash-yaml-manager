@@ -114,6 +114,13 @@ if [[ -d "${INSTALL_DIR}" ]]; then
         fi
       done
 
+      if [[ -f "${INSTALL_DIR}/defaults/default.yaml" ]]; then
+        mkdir -p "${BACKUP_DEST}/defaults"
+        cp -a "${INSTALL_DIR}/defaults/default.yaml" "${BACKUP_DEST}/defaults/default.yaml"
+        echo "  - defaults/default.yaml 已备份"
+        copied_any=1
+      fi
+
       if [[ "${copied_any}" -eq 1 ]]; then
         chown -hR root:root "${BACKUP_DEST}"
         find "${BACKUP_DEST}" -type d -exec chmod 700 {} +

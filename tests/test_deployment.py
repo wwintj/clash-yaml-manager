@@ -641,6 +641,52 @@ def test_health_stop_failure_aborts_before_runtime_backup_or_code_changes(deploy
     assert result.returncode!=0 and (installed/'app.py').read_text()=='VERSION = "old"\n'
     assert 'systemctl stop clash-yaml-manager\n' not in events.read_text()
     assert not list(installed.parent.glob('upgrade-backup-*/state'))
+    if script=='update.sh':
+        # errtrace: a failure inside a shared deploy-common.sh function still
+        # prints the failure report and rollback guidance exactly once.
+        assert result.stderr.count('升级失败。备份保留于')==1 and '回滚：' in result.stderr
+
+
+def prepare_fresh_install(deployment):
+    installed, source, service, events, env, run = deployment
+    previous = installed.with_name('previous')
+    installed.rename(previous)
+    service.unlink()
+    commands = Path(env['PATH'].split(os.pathsep)[0])
+    (commands / 'python3').unlink()
+    env['TEST_PYTHON'] = sys.executable
+    env['TEST_FAKE_PIP'] = str(previous / 'venv/bin/pip')
+    env['TEST_FAKE_PYTHON'] = str(previous / 'venv/bin/python')
+    executable(commands / 'python3', '''if [[ "$1" == -m && "$2" == venv ]]; then
+  mkdir -p "$3/bin"
+  cp "$TEST_FAKE_PIP" "$3/bin/pip"
+  cp "$TEST_FAKE_PYTHON" "$3/bin/python"
+  exit 0
+fi
+exec "$TEST_PYTHON" "$@"
+''')
+    executable(commands / 'ss', ':\n')
+    return installed, events, env, run
+
+
+def test_interrupted_first_install_can_be_retried(deployment):
+    installed, events, env, run = prepare_fresh_install(deployment)
+    env['TEST_PIP_FAIL'] = '1'
+    failed = run('install.sh', input_text='\nsecret\n')
+    assert failed.returncode != 0 and '可直接重新运行 sudo bash install.sh' in failed.stderr
+    assert (installed / 'app.py').exists()
+    assert not (installed / '.env').exists() and not (installed / 'state/auth.json').exists()
+    env['TEST_PIP_FAIL'] = '0'
+    retried = run('install.sh', input_text='y\n\nretry secret\n')
+    assert retried.returncode == 0, retried.stderr + retried.stdout
+    from core.security import AuthStore
+    assert AuthStore(installed / 'state').authenticate('retry secret')
+
+
+def test_interrupt_at_prompt_copies_nothing(deployment):
+    installed, events, env, run = prepare_fresh_install(deployment)
+    result = run('install.sh', input_text='')  # EOF at the port prompt
+    assert result.returncode != 0 and not installed.exists()
 
 
 @pytest.mark.parametrize('existing',[False,True])
@@ -776,3 +822,32 @@ def test_deployment_copies_survive_age_based_temp_cleanup(tmp_path, monkeypatch,
     result = run()
     assert result.returncode == 0, result.stdout + result.stderr
     assert 'Health check attempt 1/30: PASS' in result.stdout
+
+
+
+def test_update_backs_up_mihomo_manifest_and_uninstall_keeps_default_yaml(deployment):
+    installed, source, _, _, _, run = deployment
+    (installed / 'mihomo-manifest.json').write_text('{"old": true}\n')
+    assert run().returncode == 0
+    upgrade_backup = next(installed.parent.glob('upgrade-backup-*'))
+    assert (upgrade_backup / 'mihomo-manifest.json').read_text() == '{"old": true}\n'
+    uninstall = run('uninstall.sh', input_text='y\n\n')
+    assert uninstall.returncode == 0, uninstall.stderr
+    uninstall_backup = next(installed.parent.glob('uninstall-backup-*'))
+    assert (uninstall_backup / 'defaults/default.yaml').read_text() == 'preserved\n'
+
+
+
+def test_failed_update_reverts_installation_metadata(deployment):
+    import json
+    from core.install_info import make_install_info
+    installed, source, _, _, env, run = deployment
+    old = json.dumps(make_install_info('stable', '1.0.0', 'a' * 40, 'v1.0.0')).encode()
+    (installed / 'INSTALLATION.json').write_bytes(old)
+    incoming = source.parent / 'incoming.json'
+    incoming.write_text(json.dumps(make_install_info('stable', (source / 'VERSION').read_text().strip(), 'b' * 40, 'v' + (source / 'VERSION').read_text().strip())))
+    env['CLASH_DEPLOY_METADATA'] = str(incoming)
+    env['TEST_HEALTH_FAIL'] = '1'
+    assert run().returncode != 0
+    # Reverted so remote-update.sh will not falsely print "Already up to date."
+    assert (installed / 'INSTALLATION.json').read_bytes() == old

@@ -188,3 +188,21 @@ def test_pipe_inside_link_remark(line, name):
     assert not result['errors']
     assert result['nodes'][0]['name'].endswith(name)
     assert result['nodes'][0]['server'] == '192.0.2.1'
+
+
+
+def test_vless_query_preserves_literal_plus():
+    node = parse_vless_node('vless://test-uuid@192.0.2.1:443?security=tls&type=ws&path=%2Fa+b&host=cdn.example.com', 'test')
+    assert node['ws-opts']['path'] == '/a+b'
+    grpc = parse_vless_node('vless://test-uuid@192.0.2.1:443?security=tls&type=grpc&serviceName=svc+1', 'test')
+    assert grpc['grpc-opts']['grpc-service-name'] == 'svc+1'
+
+
+def test_splithttp_maps_to_xhttp_and_unsupported_transports_fail():
+    node = parse_vless_node('vless://test-uuid@192.0.2.1:443?security=tls&type=splithttp&path=%2Fsh&host=a.example', 'test')
+    assert node['network'] == 'xhttp' and node['xhttp-opts'] == {'path': '/sh', 'host': 'a.example'}
+    for bad in ('kcp', 'quic', 'domainsocket'):
+        with pytest.raises(ValueError, match='不支持的传输方式'):
+            parse_vless_node(f'vless://test-uuid@192.0.2.1:443?security=none&type={bad}', 'test')
+        with pytest.raises(ValueError, match='不支持的传输方式'):
+            parse_vmess_node(vmess(net=bad), 'test')

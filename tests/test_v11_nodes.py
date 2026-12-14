@@ -111,3 +111,15 @@ def test_preview_hides_credentials_in_remark():
     preview = json.dumps(parsed['preview'])
     assert secret not in preview and 'private@host' not in preview
     assert parsed['nodes'][0]['name'].startswith('🇯🇵 Tokyo')
+
+
+
+@pytest.mark.parametrize('name,code', [
+    ('美西 CN2 GIA 01', 'UNKNOWN'), ('美国 CN2 GIA 01', 'US'), ('CN2-GT 专线', 'UNKNOWN'),
+    ('CN2 GT 01', 'UNKNOWN'), ('美国 CN2-GT 01', 'US'), ('GT 01', 'GT'),
+    ('CN01', 'CN'), ('CN 02', 'CN'), ('中国 01', 'CN'),
+    ('AI 解锁 01', 'UNKNOWN'), ('香港 AI 解锁', 'HK'), ('Anguilla 01', 'AI'), ('安圭拉', 'AI'),
+    ('TG 专线', 'UNKNOWN'), ('日本 TG 专线', 'JP'), ('Togo 01', 'TG'), ('多哥', 'TG'),
+])
+def test_proxy_jargon_does_not_misdetect_country(name, code):
+    assert detect_country(name) == code

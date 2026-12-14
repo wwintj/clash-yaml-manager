@@ -245,3 +245,21 @@ def test_backup_age_starts_when_created(tmp_path):
     os.utime(source, (time.time() - 30 * 86400,) * 2)
     path = y.backup_yaml(str(source), str(tmp_path / 'backups'))
     assert time.time() - Path(path).stat().st_mtime < 5
+
+
+
+def test_aliased_group_proxy_lists_are_not_edited_together(tmp_path, node):
+    source = '''proxies: [{name: old, type: vmess, server: old.example, port: 443, uuid: old}]
+proxy-groups:
+  - {name: 🇺🇸 美国节点, type: select, proxies: &base [old, DIRECT]}
+  - {name: 🇯🇵 日本节点, type: select, proxies: *base}
+  - {name: shared, type: select, proxies: *base}
+rules: ['MATCH,DIRECT']
+'''
+    result = process(tmp_path, node, source)
+    assert result['success'], result['errors']
+    groups = {g['name']: g for g in y.load_yaml(result['output_path'])['proxy-groups']}
+    assert node['name'] in groups['🇺🇸 美国节点']['proxies']
+    assert node['name'] not in groups['🇯🇵 日本节点']['proxies']
+    assert node['name'] not in groups['shared']['proxies']
+    assert 'old' not in groups['🇯🇵 日本节点']['proxies']  # Replace still cleans each copy

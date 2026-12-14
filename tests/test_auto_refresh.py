@@ -281,6 +281,28 @@ def test_auto_fetch_outside_lock_discards_stale_candidate(store, base, response,
         else: assert store.resolve(slug) is None
 
 
+@pytest.mark.parametrize('fault', [StateError('PRIVATE missing payload'), OSError('PRIVATE disk')])
+def test_local_state_fault_does_not_block_later_subscriptions(store, base, response, clock, monkeypatch, fault, caplog):
+    entries = []
+    for _ in range(3):
+        entries.append(scheduled(store, base, clock)); clock.now += 1
+    broken = entries[0]; clock.now += 900; response['calls'].clear()
+    original = store.refresh_sources
+    def refresh(entry, *args, **kwargs):
+        if entry['id'] == broken['id']: raise fault
+        return original(entry, *args, **kwargs)
+    monkeypatch.setattr(store, 'refresh_sources', refresh)
+    assert auto_refresh.run_once(store, base, clock) == 0
+    for entry in entries[1:]:
+        assert store.get(entry['id'])['revision'] != entry['revision']
+    item = store.get(broken['id'])['sources'][1]
+    assert item['last_error'] == 'generation' and item['next_refresh_at'] == clock.now + 300
+    assert store.get(broken['id'])['revision'] == broken['revision']
+    assert 'PRIVATE' not in caplog.text
+    # The broken subscription left the head of the queue: the next scan is not stuck on it.
+    assert broken['id'] not in [e['id'] for e, _ in auto_refresh.select_work(store.list(), clock.now)]
+
+
 @pytest.mark.parametrize('mode', ['before', 'after'])
 def test_auto_atomic_commit_failure_preserves_revision_and_cache(store, base, response, clock, monkeypatch, mode):
     entry = scheduled(store, base, clock); clock.now += 900

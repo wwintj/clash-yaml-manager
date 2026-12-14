@@ -46,7 +46,8 @@ def offline(tmp_path, monkeypatch):
              'application/scripts/tool.py': b'print("DO NOT IMPORT")\n',
              'venv/pyvenv.cfg': b'home = /usr/bin\n', 'venv/bin/helper': b'#!/bin/sh\nexit 99\n',
              'configuration/.env': b'APP_PASSWORD=SYNTHETIC_SECRET_DO_NOT_ECHO\nSECRET_KEY=fixture-only\n',
-             'configuration/.service-account': b'clashyaml\n', 'default/default.yaml': b'proxies: []\nrules: []\n',
+             'configuration/.service-account': f'clashyaml:{os.geteuid()+1}:{os.getegid()+1}\n'.encode(),  # deploy-common.sh format
+             'default/default.yaml': b'proxies: []\nrules: []\n',
              'units/clash-yaml-manager.service': b'[Service]\nExecStart=/not/to/execute\n', 'state/auth.json': b'{"schema_version":1}\n',
              'state/.last_cleanup': b'0\n'}
     for name, data in files.items():

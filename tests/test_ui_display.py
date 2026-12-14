@@ -63,3 +63,38 @@ def test_compound_node_validation_keeps_longest_safe_phrase():
     values = dict(name='Test', type='vless', server='example.com', uuid='test', port=0)
     message = next(error for error in validate_new_nodes([values]) if '1–65535' in error)
     assert display_message(message) == '第 1 個節點連接埠必須是 1–65535 的整數。'
+
+
+
+def test_failed_generate_400_includes_browser_translation_tables(logged_in):
+    response = post(logged_in, '/process', {'batch_nodes': 'vless://bad', 'country_geoip': 'off'})
+    assert response.status_code == 400
+    assert 'id="ui-display-phrases"' in response.text
+    assert 'id="ui-display-labels"' in response.text
+
+
+def test_parse_nodes_413_returns_json_and_hysteria2_error_translates(web, logged_in):
+    assert 'Hysteria2' in display_message(
+        'Invalid Hysteria2 URI or configuration. Check supported fields, encoding and ports.')
+    assert '不支援的傳輸方式' in display_message('不支持的传输方式。')
+    web.app.config['MAX_CONTENT_LENGTH'] = 128
+    response = post(logged_in, '/parse-nodes', {'batch_nodes': 'x' * 512})
+    assert response.status_code == 413 and response.is_json
+    assert '50MB' in display_message(response.json['error'])
+
+
+
+def test_bootstrap_is_self_hosted_and_security_headers_are_set(logged_in):
+    response = logged_in.get('/')
+    assert response.status_code == 200
+    assert 'cdn.jsdelivr.net' not in response.text
+    assert '/static/vendor/bootstrap@5.3.3/dist/css/bootstrap.min.css' in response.text
+    assert '/static/vendor/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js' in response.text
+    assert response.headers.get('X-Frame-Options') == 'DENY'
+    assert response.headers.get('X-Content-Type-Options') == 'nosniff'
+    csp = response.headers.get('Content-Security-Policy', '')
+    assert "script-src 'self'" in csp and "frame-ancestors 'none'" in csp
+    for asset in ('vendor/bootstrap@5.3.3/dist/css/bootstrap.min.css',
+                  'vendor/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js'):
+        served = logged_in.get('/static/' + asset)
+        assert served.status_code == 200 and len(served.data) > 50_000

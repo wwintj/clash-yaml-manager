@@ -21,7 +21,7 @@ from core.state import atomic_write
 
 BATCH_SIZE = 64
 WORKERS = 16
-BATCH_SECONDS = 55
+BATCH_SECONDS = 55  # Isolation, validation and controller startup allowance.
 WHOLE_SECONDS = 235
 STARTUP_SECONDS = 5
 VALIDATION_SECONDS = 5
@@ -227,12 +227,26 @@ def probe_one(port, secret, alias, settings, deadline):
     return dict(kind='success', error=None, latency_ms=data['delay'])
 
 
+def batch_deadline(nodes, settings, whole_deadline, now=None):
+    """Startup allowance plus worst-case URL-test rounds, capped by the whole budget.
+
+    A timed-out node holds its worker for the full timeout. With a fixed 55 s
+    budget, a 15 s timeout failed the whole batch (as an engine error, with no
+    node marked) once more than 48 of 64 nodes timed out: exactly the provider
+    outage this check exists to report.
+    """
+    rounds = -(-len(nodes) // WORKERS)
+    per_node = settings['timeout_ms'] / 1000 + 2  # probe_one's own socket budget
+    start = time.monotonic() if now is None else now
+    return min(whole_deadline, start + BATCH_SECONDS + rounds * per_node)
+
+
 def run_batch(binary, nodes, settings, state_dir, whole_deadline):
     work = Path(tempfile.mkdtemp(prefix='.proxy-probe-', dir=state_dir))
     work.chmod(0o700)
     process = output = None
     try:
-        deadline = min(whole_deadline, time.monotonic() + BATCH_SECONDS)
+        deadline = batch_deadline(nodes, settings, whole_deadline)
         secret = secrets.token_urlsafe(32)  # 256 random bits per batch.
         port = random_port()
         valid, unsupported = isolate(binary, work, nodes, port, secret, deadline)

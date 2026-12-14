@@ -36,15 +36,29 @@ for code, country in COUNTRY_MAPPING.items():
     country['search_aliases'] = country['aliases'] + (['tai'] if code == 'TH' else [])
 
 
+# Two-letter codes whose bare uppercase tokens collide with city/proxy terms
+# (LA = Los Angeles, AI = AI unlock, TG = Telegram). Full names, flags and
+# explicit CODE| prefixes still work for Laos, Anguilla and Togo.
+_AMBIGUOUS_CODES = frozenset({'LA', 'AI', 'TG'})
+
 # Compile once: parsing a large paste must not repeatedly compile 1,000 patterns.
 _DETECTION_PATTERNS = []
 for _code, _info in COUNTRIES.items():
     _aliases = [_info['english'], _info['chinese']] + _info['aliases']
-    if _code != 'LA':  # LA is the requested Los Angeles alias; Laos names/flag still work.
+    if _code not in _AMBIGUOUS_CODES:
         _aliases.append(_code)
     for _alias in _aliases:
         _chinese = bool(re.search(r'[\u3400-\u9fff]', _alias))
-        _pattern = re.escape(_alias) if _chinese else r'(?<![A-Za-z])' + re.escape(_alias) + r'(?![A-Za-z])'
+        if _chinese:
+            _pattern = re.escape(_alias)
+        elif _alias == 'CN':
+            # Do not treat China Telecom "CN2" (CN2 GIA / CN2-GT) as China; CN01/CN 01 still match.
+            _pattern = r'(?<![A-Za-z])CN(?![A-Za-z]|2(?![0-9]))'
+        elif _alias == 'GT':
+            # Do not treat "CN2-GT" / "CN2 GT" (Global Transit) as Guatemala.
+            _pattern = r'(?<![A-Za-z])(?<!CN2-)(?<!CN2 )(?<!CN2_)GT(?![A-Za-z])'
+        else:
+            _pattern = r'(?<![A-Za-z])' + re.escape(_alias) + r'(?![A-Za-z])'
         _flags = 0 if len(_alias) <= 3 and _alias.isupper() else re.IGNORECASE
         _DETECTION_PATTERNS.append((_code, re.compile(_pattern, _flags)))
 

@@ -302,6 +302,9 @@ class ManagedMihomo:
             raise EngineError('Managed Mihomo directory is unsafe.')
         if not self.directory.exists():
             self.directory.mkdir(mode=0o755)
+            # Explicitly apply mode so a restrictive host umask (e.g. 027) does
+            # not block the service user from traversing bin/.
+            os.chmod(self.directory, 0o755)
             if (os.getuid(), os.getgid()) != (self.owner_uid, self.owner_gid):
                 os.chown(self.directory, self.owner_uid, self.owner_gid)
         if not self._directory_safe():

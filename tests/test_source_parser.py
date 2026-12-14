@@ -97,3 +97,30 @@ def test_cross_source_duplicate_uses_final_display_name():
 def test_raw_remark_with_pipe(format):
     result = sources.parse((LINK + '#HK%20|%2001\n' + LINK + '#HK | 02').encode(), format)
     assert [name.split(' ', 1)[-1] for name in result['node_names']] == ['HK | 01', 'HK | 02']
+
+
+
+MIXED = '\n'.join(['STATUS=剩余流量:10GB', VMESS, 'tuic://uuid:pw@203.0.113.9:443#TUIC',
+                   'ssr://UNSUPPORTED', VLESS])
+
+
+@pytest.mark.parametrize('payload,format', [(MIXED.encode(), 'raw'), (MIXED.encode(), 'auto'),
+    (base64.b64encode(MIXED.encode()), 'base64'), (base64.b64encode(MIXED.encode()), 'auto')])
+def test_raw_skips_status_lines_and_unsupported_schemes(payload, format):
+    result = sources.parse(payload, format)
+    assert [n['type'] for n in result['nodes']] == ['vmess', 'vless']
+    assert result['warnings'] == ['3 unsupported proxies skipped']
+
+
+@pytest.mark.parametrize('format', ['raw', 'base64'])
+def test_raw_with_only_unsupported_lines_is_empty(format):
+    text = b'STATUS=0GB\ntuic://uuid:pw@203.0.113.9:443'
+    with pytest.raises(SourceError) as error:
+        sources.parse(base64.b64encode(text) if format == 'base64' else text, format)
+    assert error.value.code == 'empty'
+
+
+def test_raw_supported_but_malformed_line_still_fails():
+    with pytest.raises(SourceError) as error:
+        sources.parse(('STATUS=1GB\n' + VMESS + '\nvless://broken').encode(), 'raw')
+    assert error.value.code == 'invalid'

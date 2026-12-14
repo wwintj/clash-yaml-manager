@@ -31,7 +31,7 @@ SCOPE_FILE = 'COLLECTION_SCOPE.json'
 OWNERSHIP_FILE = 'SOURCE_OWNERSHIP.json'
 MAX_ENTRIES = 512  # Includes inspected omission roots + generated controls + future manifest.
 MAX_DEPTH = 8
-MAX_FILE_BYTES = 16 * 1024 * 1024
+MAX_FILE_BYTES = 32 * 1024 * 1024  # Must admit the app's own GeoIP limit (geoip_store.MAX_DATABASE).
 MAX_TOTAL_BYTES = 64 * 1024 * 1024
 MAX_SECONDS = 10
 MAX_READ_BYTES = 256 * 1024 * 1024
@@ -45,7 +45,10 @@ STATE_VERSIONS = {'auth.json': (1,), 'fixed_subscriptions.json': (1, 2, 3, 4, 5,
                   'temporary_links.json': (1,), 'login_attempts.json': (1,)}
 LOCKS = {'auth.lock', 'fixed_subscriptions.lock', 'node_health.lock', 'proxy_health.lock',
          'proxy_probe.lock', 'geoip.lock', 'notifications.lock', 'temporary_links.lock',
-         'login_attempts.lock', 'auto_refresh.lock', 'auto_health.lock'}
+         'login_attempts.lock', 'login_hash.lock', 'auto_refresh.lock', 'auto_health.lock',
+         'cleanup.lock'}
+# Runtime markers the app writes on every real install; never backup material.
+EPHEMERAL_FILES = {'.last_cleanup'}
 ROOT_OMISSIONS = {'venv': 'directory', 'uploads': 'directory', 'outputs': 'directory',
                   'backups': 'directory', 'logs': 'directory', 'bin': 'directory',
                   'core': 'directory', 'templates': 'directory', 'static': 'directory',
@@ -53,6 +56,7 @@ ROOT_OMISSIONS = {'venv': 'directory', 'uploads': 'directory', 'outputs': 'direc
                   'app.py': 'file', 'requirements.txt': 'file', 'install.sh': 'file',
                   'update.sh': 'file', 'uninstall.sh': 'file', 'remote-install.sh': 'file',
                   'remote-update.sh': 'file', 'httpsctl.sh': 'file', 'mihomoctl.sh': 'file',
+                  'mihomo-manifest.json': 'file',
                   'HTTPS_DEPLOYMENT.json': 'file', '.httpsctl.lock': 'file'}
 REQUIRED = {(), (SOURCE_CONTROL,), ('.env',), ('VERSION',), ('defaults',),
             ('defaults', 'default.yaml'), ('state',), ('state', 'auth.json')}
@@ -82,6 +86,8 @@ def policy(path):
             return 'directory', 'PERSISTENT_STATE', True
         if path[1] in LOCKS:
             return 'file', 'LOCK_NOT_COLLECTED', False
+        if path[1] in EPHEMERAL_FILES:
+            return 'file', 'EPHEMERAL_NOT_COLLECTED', False
         if re.fullmatch(r'\.(?:proxy-probe|fixed-candidate|geoip-upload)-[A-Za-z0-9_-]{1,64}', path[1]):
             return 'directory', 'EPHEMERAL_NOT_COLLECTED', False
         if any(re.fullmatch(r'\.' + re.escape(name) + r'-[A-Za-z0-9_-]{1,64}', path[1]) for name in STATE_VERSIONS):

@@ -20,6 +20,10 @@ from core.source_parser import MAX_PAYLOAD
 CONNECT_TIMEOUT = 5
 TOTAL_TIMEOUT = 15
 MAX_REDIRECTS = 3
+_NAT64_NETWORKS = (
+    ipaddress.IPv6Network('64:ff9b::/96'),    # RFC 6052 well-known NAT64 prefix
+    ipaddress.IPv6Network('64:ff9b:1::/48'),  # RFC 8215 local-use NAT64 prefix
+)
 _DNS_SCRIPT = ('import json,socket,sys; h,p=json.load(sys.stdin); '
                'print(json.dumps(socket.getaddrinfo(h,p,type=socket.SOCK_STREAM)))')
 
@@ -57,7 +61,8 @@ def _public(address):
         if not ip.is_global or ip.is_multicast or ip.is_reserved or ip.is_unspecified or ip.is_loopback or ip.is_link_local:
             raise ValueError
         # Transition mechanisms can encapsulate a disallowed IPv4 destination.
-        if isinstance(ip, ipaddress.IPv6Address) and (ip.ipv4_mapped or ip.sixtofour or ip.teredo):
+        if isinstance(ip, ipaddress.IPv6Address) and (
+                ip.ipv4_mapped or ip.sixtofour or ip.teredo or any(ip in net for net in _NAT64_NETWORKS)):
             raise ValueError
     except ValueError:
         raise SourceError('address') from None

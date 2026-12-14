@@ -37,7 +37,9 @@ for SS; optional UDP must be boolean. URI queries are rejected, with explicit
 plugin errors for Manual inputs and fixed source failures for External inputs.
 See [Shadowsocks Protocol](SHADOWSOCKS_PROTOCOL.md) for SIP002 userinfo and legacy
 whole-authority Base64, percent-decoding and password-preservation rules. SS is part of the v1.3.0 release scope.
-Unsupported protocols are skipped with a count warning; zero supported nodes is an error. The
+Unsupported protocols are skipped with a count warning; zero supported nodes is an error. In
+Raw/Base64 URI lists this also covers non-URI provider lines (for example `STATUS=...`);
+a line with a supported scheme that fails to parse still fails the source. The
 safe YAML loader rejects object construction; structural limits reject cycles,
 deep nesting, non-string keys and oversized alias expansion. Payloads are limited
 to 10 MiB, including decoded Base64. Node names use the existing country detection,

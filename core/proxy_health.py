@@ -347,7 +347,7 @@ class ProxyHealth(health_schedule.ScheduledHealth):
                 raise ProxyHealthError('engine') from None
         except LockBusyError:
             failure = ProxyHealthError('busy')
-        except (OSError, StateError):
+        except (OSError, StateError, node_health.HealthError):
             failure = ProxyHealthError('unavailable')
         except SourceError as error:
             failure = ProxyHealthError('conflict' if error.code == 'conflict' else 'unavailable')

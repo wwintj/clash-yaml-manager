@@ -462,3 +462,15 @@ def test_downgrade_with_binary_hash_drift_is_broken_without_execution(managed):
     calls = []
     assert make(cpuinfo=cpuinfo(TIM_FLAGS),version=lambda p:calls.append(p)).status()['status'] == 'BROKEN'
     assert not calls
+
+
+
+def test_prepare_directory_forces_0755_under_restrictive_umask(managed):
+    _, _, _, make = managed
+    manager = make()
+    old = os.umask(0o027)
+    try:
+        manager._prepare_directory()
+    finally:
+        os.umask(old)
+    assert manager.directory.stat().st_mode & 0o777 == 0o755

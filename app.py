@@ -467,8 +467,16 @@ def change_password():
         return redirect_to_index(context)
 
     try:
-        changed = auth_store.change_password(current_password, new_password,
-                                             session.get('auth_version'), session.get('auth_instance'))
+        changed, retry = login_limiter.attempt(
+            request.remote_addr or 'unknown',
+            lambda: auth_store.change_password(
+                current_password, new_password,
+                session.get('auth_version'), session.get('auth_instance'),
+            ),
+        )
+        if retry:
+            context['error_messages'].append(f'登录尝试过多，请在 {retry} 秒后重试。')
+            return render_template('index.html', **context), 429, {'Retry-After': str(retry)}
         if not changed:
             context['error_messages'].append('当前密码不正确或登录状态已失效。')
             return redirect_to_index(context)
@@ -755,9 +763,16 @@ def state_unavailable(error):
 def request_entity_too_large(error):
     if request.path == '/api/preview-yaml-diff':
         return jsonify(ok=False, error=yaml_diff.TOO_LARGE), 413
+    if request.path == '/parse-nodes':
+        return jsonify(error='上传文件过大，最大支持 50MB。'), 413
     if request.blueprint == 'settings' and session.get('logged_in'):
         session['settings_error'] = 'GeoIP upload too large. Maximum database size is 32 MiB; previous database is unchanged.'
         return redirect(url_for('settings.index'), code=303)
+    if request.blueprint == 'fixed' and session.get('logged_in'):
+        session['fixed_error'] = '上传文件过大，最大支持 50MB。'
+        if request.endpoint in ('fixed.create', 'fixed.edit'):
+            return redirect(url_for(request.endpoint, **(request.view_args or {})), code=303)
+        return redirect(url_for('fixed.index'), code=303)
     context = get_base_context()
     context["error_messages"].append("上传文件过大，最大支持 50MB。")
     return redirect_to_index(context)
@@ -815,6 +830,15 @@ def private_fixed_pages(response):
         # Keep an expired API session from following a GET that runs cleanup.
         response = jsonify(ok=False, code='session_expired', error='Session expired; refresh or log in again.')
         response.status_code = 401
+    response.headers.setdefault('X-Content-Type-Options', 'nosniff')
+    response.headers.setdefault('X-Frame-Options', 'DENY')
+    if (response.mimetype or '').startswith('text/html'):
+        response.headers.setdefault(
+            'Content-Security-Policy',
+            "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
+            "img-src 'self' data:; font-src 'self' data:; object-src 'none'; "
+            "base-uri 'self'; form-action 'self'; frame-ancestors 'none'",
+        )
     if request.blueprint in ('fixed', 'settings') or request.path in ('/api/preview-yaml-diff', '/api/csrf-token'):
         response.headers['Cache-Control'] = 'no-store'
         response.headers['Referrer-Policy'] = 'no-referrer'

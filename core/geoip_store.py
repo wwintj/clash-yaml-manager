@@ -11,7 +11,7 @@ import time
 
 from core import geoip
 from core.refresh_schedule import timestamp
-from core.state import StateError, atomic_write, file_lock, private_directory, read_private_bytes, write_json
+from core.state import LockBusyError, StateError, atomic_write, file_lock, private_directory, read_private_bytes, write_json
 
 MAX_DATABASE = 32 * 1024 * 1024  # Fits the existing 50 MiB multipart request limit.
 ERROR = 'GeoIP database unavailable or invalid. Previous database is unchanged.'
@@ -79,7 +79,29 @@ class GeoIPStore:
             info = os.fstat(fd)
             if not stat.S_ISREG(info.st_mode) or info.st_mode & 0o077:
                 raise StateError(ERROR)
-            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            fcntl.flock(fd, fcntl.LOCK_SH | fcntl.LOCK_NB)
+            yield
+        finally:
+            os.close(fd)
+
+    @contextmanager
+    def _shared_lock(self):
+        """Readers share the lock; only _transaction takes it exclusively.
+
+        An exclusive reader lock made concurrent readers (auto refresh, health
+        reconcile, Diff Preview) fail each other and silently fall back to an
+        empty lookup, which could commit wrong country groups.
+        """
+        fd = os.open(self.lock, os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW | os.O_NONBLOCK, 0o600)
+        try:
+            info = os.fstat(fd)
+            if not stat.S_ISREG(info.st_mode) or info.st_mode & 0o077:
+                raise StateError(ERROR)
+            os.fchmod(fd, 0o600)
+            try:
+                fcntl.flock(fd, fcntl.LOCK_SH | fcntl.LOCK_NB)
+            except BlockingIOError:
+                raise LockBusyError('GeoIP database is being replaced.') from None
             yield
         finally:
             os.close(fd)
@@ -91,7 +113,7 @@ class GeoIPStore:
                 if self._metadata(read_private_bytes(self.settings, 65536)) is not None:
                     raise ValueError
             return None, None
-        with (self._readonly_lock() if readonly else file_lock(self.lock, blocking=False, strict=True)):
+        with (self._readonly_lock() if readonly else self._shared_lock()):
             raw = self._optional(self.path, MAX_DATABASE)
             meta = self._metadata(self._optional(self.settings, 65536))
             if (raw is None) != (meta is None):

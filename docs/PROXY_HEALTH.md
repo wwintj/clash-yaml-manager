@@ -168,8 +168,11 @@ snapshot are included; no source refresh, provider fetch, unsaved browser draft
 or re-aggregation occurs. More than **256** supported nodes abort before a
 probe or health write. Up to **64** nodes enter each sequential batch, with at
 most **16** concurrent controller URL probes. One short-lived Mihomo instance
-serves each batch. The batch budget is 55 seconds and the whole check budget is
-235 seconds, below the existing 300-second Gunicorn timeout.
+serves each batch. Each batch gets 55 seconds for isolation, validation and
+startup plus its worst-case URL-test rounds (`ceil(nodes / 16) × (timeout + 2 s)`),
+so a provider outage where most nodes time out is recorded instead of failing as
+an engine error. The whole check budget stays 235 seconds, below the existing
+300-second Gunicorn timeout.
 
 Each batch gets a private 0700 directory under `state/`; its minimal 0600
 configuration contains only the batch's proxy configs, renamed to opaque
