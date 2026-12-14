@@ -160,7 +160,8 @@ except g.DeploymentGuardError as error:sys.exit(error.exit_code)
             for directory in [cache,*cache.parents]:
                 if directory==installed/'state':break
                 directory.chmod(0o700)
-            (cache/'payload.bin').write_bytes(b'x'*(17*1024*1024))
+            from scripts import backup_collect as collector
+            (cache/'payload.bin').write_bytes(b'x'*(collector.MAX_FILE_BYTES + 1))
             (cache/'payload.bin').chmod(0o600)
         if case=='quiet-missing':env['TEST_QUIET_FAULT']='missing'
         if case=='manual-conflict':env['CLASH_BACKUP_EXTERNAL_WRITERS_QUIET']='NO'
