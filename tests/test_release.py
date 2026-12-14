@@ -44,7 +44,7 @@ def test_readme_markers_only_and_email_exclusion():
     updated = r.update_readme(text, '8.9.10')
     assert 'Latest Stable: [v8.9.10]' in updated
     assert text.split('<!-- RELEASE:START -->')[0] == updated.split('<!-- RELEASE:START -->')[0]
-    assert text.split('<!-- UPDATE:END -->')[1] == updated.split('<!-- UPDATE:END -->')[1]
+    assert text.split('<!-- UNINSTALL:END -->')[1] == updated.split('<!-- UNINSTALL:END -->')[1]
     with pytest.raises(r.ReleaseError):
         r.update_readme(text + r.PRIVATE_EMAIL, '8.9.10')
     with pytest.raises(r.ReleaseError):
@@ -125,7 +125,7 @@ def test_existing_release_only_verified_never_overwritten():
         r.verify_release(item, 'v1.0.1', 'Changed notes')
 
 
-@pytest.mark.parametrize('mode', ['install', 'update'])
+@pytest.mark.parametrize('mode', ['install', 'update', 'uninstall'])
 def test_bootstraps_match_reviewed_source(mode):
     assert (ROOT / f'remote-{mode}.sh').read_text() == render(mode)
 
@@ -165,6 +165,7 @@ def test_release_commit_tag_and_push_order(clean_repository, monkeypatch):
                          prerelease=False, body=r.extract_notes(files['CHANGELOG.md'], '1.0.1'), html_url='test-url'))
     r.execute_release(plan, root=root)
     assert events[:3] == [['git', 'push', 'origin', 'main'], ['git', 'push', 'origin', 'v1.0.1'], ['publish']]
+    assert ['bash', 'remote-uninstall.sh', '--resolve-only'] in events
     assert git('log', '-1', '--format=%s') == 'chore(release): v1.0.1'
     assert git('cat-file', '-t', 'v1.0.1') == 'tag'
     assert set(git('diff-tree', '--no-commit-id', '--name-only', '-r', 'HEAD').splitlines()) == set(files)
@@ -202,7 +203,8 @@ def test_actions_flattened_local_tag_checks_remote_annotation(clean_repository, 
 
 def test_release_validation_covers_all_deployment_entrypoints(monkeypatch):
     expected = ('install.sh', 'remote-install.sh', 'update.sh', 'remote-update.sh',
-                'uninstall.sh', 'httpsctl.sh', 'mihomoctl.sh', 'scripts/deploy-common.sh')
+                'uninstall.sh', 'remote-uninstall.sh', 'httpsctl.sh', 'mihomoctl.sh',
+                'scripts/deploy-common.sh')
     assert r.SHELL_SCRIPTS == expected
     calls = []
     monkeypatch.setattr(r, 'run', lambda args, *a, **kw: calls.append(args) or '')
@@ -252,7 +254,7 @@ def test_validate_only_runs_full_validation_without_mutation(clean_repository, m
     monkeypatch.setattr(r, 'validate', lambda: validation(root))
     r.main(['--validate-only'])
     assert snapshot() == before
-    assert len([call for call in calls if call[:2] == ['bash', '-n']]) == 8
+    assert len([call for call in calls if call[:2] == ['bash', '-n']]) == 9
     assert ['shellcheck', *r.SHELL_SCRIPTS] in calls
     assert any(call[1:] == ['scripts/build_bootstraps.py', '--check'] for call in calls)
     assert any(call[1:] == ['-m', 'pip', 'check'] for call in calls)

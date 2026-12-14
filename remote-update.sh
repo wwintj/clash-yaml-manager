@@ -4,7 +4,7 @@ set -euo pipefail
 command -v python3 >/dev/null || { echo "python3 is required." >&2; exit 1; }
 command -v curl >/dev/null || { echo "curl is required." >&2; exit 1; }
 python3 - update "$@" <<'BOOTSTRAP_PY'
-"""Stdlib bootstrap embedded into both curl|bash entrypoints. Stable by default; main requires explicit selection."""
+"""Stdlib bootstrap embedded into all three curl|bash entrypoints (install/update/uninstall). Stable by default; main requires explicit selection."""
 import argparse
 import json
 import os
@@ -515,16 +515,20 @@ def extract_archive(archive, directory, tag=None):
 
 
 def execute_script(root, mode, metadata):
-    env = dict(os.environ, CLASH_DEPLOY_METADATA=str(metadata))
-    if mode == 'install':
-        # curl|bash consumes stdin. Read port/password from the controlling TTY.
+    if mode in ('install', 'uninstall'):
+        # curl|bash consumes stdin. Read interactive prompts from the controlling TTY.
         try:
             terminal = open('/dev/tty', 'r')
         except OSError:
-            raise LifecycleError('Installation needs a terminal for port and hidden password input.') from None
+            message = ('Installation needs a terminal for port and hidden password input.'
+                       if mode == 'install' else
+                       'Uninstallation needs a terminal for confirmation prompts.')
+            raise LifecycleError(message) from None
+        env = dict(os.environ, CLASH_DEPLOY_METADATA=str(metadata)) if mode == 'install' else dict(os.environ)
         with terminal:
-            subprocess.run(['bash', 'install.sh'], cwd=root, stdin=terminal, check=True, env=env)
+            subprocess.run(['bash', f'{mode}.sh'], cwd=root, stdin=terminal, check=True, env=env)
     else:
+        env = dict(os.environ, CLASH_DEPLOY_METADATA=str(metadata))
         guard = current_deployment_guard()
         subprocess.run(['bash', 'update.sh'], cwd=root, check=True, env=guard.environment(env),
                        pass_fds=(guard.directory, guard.lock))
@@ -568,9 +572,10 @@ def run_lifecycle(mode, args, install_dir=INSTALL_DIR, fetch=download, execute=e
         raise LifecycleError('Please run with sudo/root.')
     if mode == 'update' and not args.resolve_only and not (install_dir / 'app.py').is_file():
         raise LifecycleError('Existing installation not found; use remote-install.sh.')
-    if mode == 'update' and not args.resolve_only:
+    if mode in ('update', 'uninstall') and not args.resolve_only:
         with held_deployment_guard():
-            sidecar_admission()
+            if mode == 'update':
+                sidecar_admission()
             return _run_lifecycle(mode, args, install_dir, fetch, execute)
     return _run_lifecycle(mode, args, install_dir, fetch, execute)
 
@@ -633,6 +638,11 @@ def _run_lifecycle(mode, args, install_dir, fetch, execute):
         root = extract_archive(archive, directory / 'extracted', tag)
         base_version = (root / 'VERSION').read_text().rstrip('\n')
         print(f'Base version: {base_version}', flush=True)
+        if mode == 'uninstall':
+            execute(root, mode, None)
+            current_deployment_guard().validate()
+            print(f'Uninstall complete: {tag or commit}', flush=True)
+            return tag or commit
         info = make_install_info(channel, base_version, commit, tag)
         # Keep deployment data outside the source archive and out of .env.
         write_install_info(directory, info)
@@ -651,8 +661,8 @@ def _run_lifecycle(mode, args, install_dir, fetch, execute):
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(description='Install/update Stable by default; explicitly select main for development testing.')
-    parser.add_argument('mode', choices=('install', 'update'))
+    parser = argparse.ArgumentParser(description='Install/update/uninstall using Stable by default; explicitly select main for development testing.')
+    parser.add_argument('mode', choices=('install', 'update', 'uninstall'))
     parser.add_argument('--channel', choices=('stable', 'main'), default='stable')
     parser.add_argument('--version', help='Pin a published stable release, vX.Y.Z or X.Y.Z')
     parser.add_argument('--allow-downgrade', action='store_true')
@@ -660,7 +670,7 @@ def main(argv=None):
     args = parser.parse_args(argv)
     if args.channel == 'main' and args.version:
         parser.error('--version cannot be combined with --channel main')
-    if args.mode == 'install' and args.allow_downgrade:
+    if args.mode != 'update' and args.allow_downgrade:
         parser.error('--allow-downgrade applies only to update')
     try:
         run_lifecycle(args.mode, args)

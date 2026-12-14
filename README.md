@@ -8,11 +8,60 @@
 **Latest Stable: [v1.10.1](https://github.com/wwintj/clash-yaml-manager/releases/tag/v1.10.1)**
 <!-- RELEASE:END -->
 
-main 是開發分支；以下安裝與升級預設只使用 GitHub Latest Stable Release，API 失敗不會退回 main。只有明確指定 `--channel main` 才使用開發通道，測試命令見下方「開發通道與測試」。
+main 是開發分支；以下安裝、升級與卸載預設只使用 GitHub Latest Stable Release，API 失敗不會退回 main。只有明確指定 `--channel main` 才使用開發通道，測試命令見下方「開發通道與測試」。
 
 Hysteria2 / HY2 自 Stable v1.4.0 起提供，維持既定支援範圍；目前的輸入契約與實測限制見 [Hysteria2 Protocol](docs/HYSTERIA2_PROTOCOL.md)，歷史發布前驗收記錄見 [Hysteria2 Final Audit](docs/HYSTERIA2_FINAL_AUDIT_REPORT.md)。
 
 正式版本以頁首 Latest Stable 為準；功能驗收過程與限制見 [開發報告](docs/V1_1_DEVELOPMENT.md)。
+
+---
+
+## 一鍵安裝／升級／卸載
+
+在 Ubuntu VPS 上直接執行以下任一命令（均預設解析最新 Stable Release，失敗不會自動退回 main）：
+
+### 一鍵安裝
+
+<!-- INSTALL:START -->
+```bash
+curl -fsSL https://raw.githubusercontent.com/wwintj/clash-yaml-manager/main/remote-install.sh | sudo bash
+```
+<!-- INSTALL:END -->
+
+安裝時會提示輸入：
+
+- Web 連接埠，預設 `8899`
+- Web 管理密碼：只要求非空；單字元、中文、符號及前後空格均按原值儲存為雜湊。
+
+安裝完成後開啟 `http://你的VPS_IP:連接埠`（例如 `http://1.2.3.4:8899`）。
+
+### 一鍵升級
+
+<!-- UPDATE:START -->
+```bash
+curl -fsSL https://raw.githubusercontent.com/wwintj/clash-yaml-manager/main/remote-update.sh | sudo bash
+```
+<!-- UPDATE:END -->
+
+適用於已經安裝過的 VPS。升級保留 `/opt/clash-yaml-manager/` 下的 `.env`（非認證設定）、`defaults/default.yaml`、`uploads/`、`outputs/`、`backups/`、`logs/` 與 `state/`；舊密碼安全遷入雜湊認證狀態。
+
+### 一鍵卸載
+
+<!-- UNINSTALL:START -->
+```bash
+curl -fsSL https://raw.githubusercontent.com/wwintj/clash-yaml-manager/main/remote-uninstall.sh | sudo bash
+```
+<!-- UNINSTALL:END -->
+
+遠端一鍵卸載使用與安裝／升級相同的 Stable Release 校驗與 Deployment Guard（避免與正在執行的升級競爭），即使本機 `/opt/clash-yaml-manager` 安裝不完整也可安全清理。若本機檔案完整，也可離線執行：
+
+```bash
+sudo bash /opt/clash-yaml-manager/uninstall.sh
+```
+
+卸載腳本會停止服務、停用開機自動啟動、刪除 systemd service，並詢問是否刪除專案目錄。保留目錄時也保留服務帳戶與所有權。選擇刪除目錄時，預設備份 `backups/`、`outputs/`、`defaults/default.yaml`、`state/` 和 `.env` 至 root 私有目錄；只有安裝標記核對成功且沒有殘留程序，才移除本專案的 `clashyaml` 帳戶。
+
+---
 
 ## 功能與文件
 
@@ -76,65 +125,6 @@ Updater 的 [Shared Deployment Guard](docs/DEPLOYMENT_GUARD.md) 保護新版 dir
 
 唯讀檢視與相容性評估不寫入 Package、Record 或 Target。唯讀檢視的私人目錄競態測試已在 GitHub Actions 的 Ubuntu root 環境通過；三者的正式 Linux 原生驗收都尚未完成，也都未在真實 VPS 上驗收。
 
-## 一鍵安裝
-
-在 Ubuntu VPS 上執行：
-
-<!-- INSTALL:START -->
-```bash
-curl -fsSL https://raw.githubusercontent.com/wwintj/clash-yaml-manager/main/remote-install.sh | sudo bash
-```
-<!-- INSTALL:END -->
-
-安裝時會提示輸入：
-
-- Web 連接埠，預設 `8899`
-- Web 管理密碼：只要求非空；單字元、中文、符號及前後空格均按原值儲存為雜湊。
-
-安裝完成後開啟：
-
-```text
-http://你的VPS_IP:連接埠
-```
-
-例如：
-
-```text
-http://1.2.3.4:8899
-```
-
----
-
-## 一鍵升級
-
-適用於已經安裝過的 VPS。升級會保留非認證 `.env` 設定、預設 YAML、上傳檔案、輸出檔案、備份、日誌和 `state/`；舊密碼會安全遷入雜湊認證狀態。
-
-<!-- UPDATE:START -->
-```bash
-curl -fsSL https://raw.githubusercontent.com/wwintj/clash-yaml-manager/main/remote-update.sh | sudo bash
-```
-<!-- UPDATE:END -->
-
-保留內容：
-
-- `/opt/clash-yaml-manager/.env`
-- `/opt/clash-yaml-manager/defaults/default.yaml`
-- `/opt/clash-yaml-manager/uploads/`
-- `/opt/clash-yaml-manager/outputs/`
-- `/opt/clash-yaml-manager/backups/`
-- `/opt/clash-yaml-manager/logs/`
-- `/opt/clash-yaml-manager/state/`
-
----
-
-## 一鍵卸載
-
-```bash
-sudo bash /opt/clash-yaml-manager/uninstall.sh
-```
-
-卸載腳本會停止服務、停用開機自動啟動、刪除 systemd service，並詢問是否刪除專案目錄。保留目錄時也保留服務帳戶與所有權。選擇刪除目錄時，預設備份 `backups/`、`outputs/`、`defaults/default.yaml`、`state/` 和 `.env` 至 root 私有目錄；只有安裝標記核對成功且沒有殘留程序，才移除本專案的 `clashyaml` 帳戶。
-
 ---
 
 ## 當前版本與指定版本
@@ -143,11 +133,12 @@ sudo bash /opt/clash-yaml-manager/uninstall.sh
 cat /opt/clash-yaml-manager/VERSION
 ```
 
-安裝/升級可指定已發布的 stable tag（以下 X.Y.Z 替換為目標版本）：
+安裝/升級/卸載可指定已發布的 stable tag（以下 X.Y.Z 替換為目標版本）：
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/wwintj/clash-yaml-manager/main/remote-install.sh | sudo bash -s -- --version vX.Y.Z
 curl -fsSL https://raw.githubusercontent.com/wwintj/clash-yaml-manager/main/remote-update.sh | sudo bash -s -- --version vX.Y.Z
+curl -fsSL https://raw.githubusercontent.com/wwintj/clash-yaml-manager/main/remote-uninstall.sh | sudo bash -s -- --version vX.Y.Z
 ```
 
 相同版本提示 `Already up to date.`；降級預設拒絕，必須另加 `--allow-downgrade`。舊安裝沒有 VERSION 時走保留資料的遷移流程。安裝需要互動終端輸入連接埠與隱藏密碼；bootstrap 使用 python3、curl，不要求 jq 或 git。詳見 [發布與部署](docs/RELEASE.md)。
@@ -279,7 +270,7 @@ clash-yaml-manager/
 ├── VERSION / CHANGELOG.md / requirements*.txt
 ├── app.py
 ├── install.sh / update.sh / uninstall.sh
-├── remote-install.sh / remote-update.sh
+├── remote-install.sh / remote-update.sh / remote-uninstall.sh
 ├── mihomoctl.sh / mihomo-manifest.json / httpsctl.sh
 ├── core/
 │   ├── parser.py / generator.py / yaml_utils.py / countries.py
@@ -417,12 +408,12 @@ python3 -m venv .venv
 .venv/bin/python -m pip install -r requirements-dev.txt
 .venv/bin/python -m pytest -q
 .venv/bin/python -m compileall -q app.py core scripts tests
-for script in install.sh remote-install.sh update.sh remote-update.sh uninstall.sh httpsctl.sh mihomoctl.sh scripts/deploy-common.sh; do
+for script in install.sh remote-install.sh update.sh remote-update.sh uninstall.sh remote-uninstall.sh httpsctl.sh mihomoctl.sh scripts/deploy-common.sh; do
   bash -n "$script"
 done
 ```
 
-Node 可用時 pytest 也會執行草稿與搜尋 JS 測試（可單獨 `node tests/test_draft.js`）。如有 shellcheck，另執行 `shellcheck install.sh remote-install.sh update.sh remote-update.sh uninstall.sh httpsctl.sh mihomoctl.sh scripts/deploy-common.sh`。測試使用臨時資料，包含真實 YAML 全量 round trip、下載、訂閱及並發輸出；部署腳本測試使用 systemctl/curl/pip 替身，不能取代 Ubuntu systemd 驗收。
+Node 可用時 pytest 也會執行草稿與搜尋 JS 測試（可單獨 `node tests/test_draft.js`）。如有 shellcheck，另執行 `shellcheck install.sh remote-install.sh update.sh remote-update.sh uninstall.sh remote-uninstall.sh httpsctl.sh mihomoctl.sh scripts/deploy-common.sh`。測試使用臨時資料，包含真實 YAML 全量 round trip、下載、訂閱及並發輸出；部署腳本測試使用 systemctl/curl/pip 替身，不能取代 Ubuntu systemd 驗收。
 
 Generate 支援 Replace（預設）／Merge，Fixed 仍為 Replace。錯誤 YAML 結構、重複策略組、節點與組名稱衝突會阻止生成；Replace 的 rules 若仍指向刪除的舊節點也會拒絕，Merge 保留的節點可繼續被引用。同名 Merge 必須先在來源或新輸入處理，不會自動覆蓋。未涉及部分的註解和引號盡量保留；這還不是完整 Mihomo validator。已有節點 Parse Preview 和 Full YAML Diff Preview；新輸入協議仍僅 VMess/VLESS/Trojan/Shadowsocks/Hysteria2，其他新協議尚未實作。
 

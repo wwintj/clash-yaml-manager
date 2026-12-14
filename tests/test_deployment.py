@@ -420,7 +420,7 @@ def test_refresh_real_systemd_verify_if_available(deployment):
         assert result.returncode == 0, result.stderr
 
 
-@pytest.mark.parametrize('script', ['install.sh', 'update.sh', 'remote-install.sh', 'remote-update.sh', 'uninstall.sh', 'scripts/deploy-common.sh'])
+@pytest.mark.parametrize('script', ['install.sh', 'update.sh', 'remote-install.sh', 'remote-update.sh', 'uninstall.sh', 'remote-uninstall.sh', 'scripts/deploy-common.sh'])
 def test_shell_syntax(script):
     result = subprocess.run(['bash', '-n', str(ROOT / script)], capture_output=True, text=True)
     assert result.returncode == 0, result.stderr

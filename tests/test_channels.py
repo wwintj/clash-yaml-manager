@@ -155,7 +155,7 @@ assert sys.argv[-1].endswith('/git/ref/heads/main')
 Path(sys.argv[sys.argv.index('--output')+1]).write_text(json.dumps({'ref':'refs/heads/main','object':{'type':'commit','sha':'a'*40}}))
 print('200',end='')
 ''');curl.chmod(0o700)
-    for mode in ('install','update'):
+    for mode in ('install','update','uninstall'):
         result=subprocess.run(['bash',str(ROOT/f'remote-{mode}.sh'),'--channel','main','--resolve-only'],
             cwd=tmp_path,env=dict(os.environ,PATH=str(commands)+os.pathsep+os.environ['PATH']),capture_output=True,text=True)
         assert result.returncode==0, result.stderr

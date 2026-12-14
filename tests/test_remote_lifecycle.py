@@ -172,7 +172,7 @@ Path(sys.argv[sys.argv.index('--output') + 1]).write_text('{"tag_name":"v9.8.7",
 print('200', end='')
 ''')
     curl.chmod(0o700)
-    for mode in ('install', 'update'):
+    for mode in ('install', 'update', 'uninstall'):
         result = subprocess.run(['bash', str(ROOT / f'remote-{mode}.sh'), '--resolve-only'], cwd=tmp_path,
                                 env=dict(os.environ, PATH=str(commands) + os.pathsep + os.environ['PATH']),
                                 text=True, capture_output=True)
@@ -232,3 +232,41 @@ print('200', end='')
     assert 'Installed build: 1.0.1' not in result.stdout
     assert (installed / 'VERSION').read_text() == '1.0.0\n'
     assert not (installed / 'INSTALLATION.json').exists()
+
+
+
+@pytest.mark.parametrize('pin', [None, 'v1.2.0'])
+def test_remote_uninstall_runs_under_guard_and_handles_deleted_install_dir(harness, pin, capsys):
+    import shutil
+    from scripts import deployment_guard as guard
+    installed, calls, executed, temporary, fetch, _, args = harness
+    args.version = pin
+    guard_held = []
+    def execute(root, mode, metadata):
+        assert mode == 'uninstall' and metadata is None
+        assert (root / 'uninstall.sh').is_file()
+        # The deployment guard must be held while uninstall runs.
+        with pytest.raises(guard.DeploymentGuardError, match='CONFLICT'):
+            guard.guard_acquire()
+        guard_held.append(True)
+        shutil.rmtree(installed)  # Simulate user choosing to remove /opt/clash-yaml-manager.
+        executed.append((root, mode))
+    tag = life.run_lifecycle('uninstall', args, installed, fetch, execute)
+    assert tag == ('v1.2.0' if pin else 'v1.0.1')
+    assert guard_held == [True] and len(executed) == 1
+    assert not installed.exists()
+    assert f'Uninstall complete: {tag}' in capsys.readouterr().out
+    assert all(not path.exists() for path in temporary)
+    with guard.held_deployment_guard():
+        pass  # Guard was released cleanly after uninstall.
+
+
+def test_remote_uninstall_rejects_allow_downgrade_and_allows_resolve_only(harness, monkeypatch):
+    installed, _, executed, _, fetch, execute, args = harness
+    with pytest.raises(SystemExit) as error:
+        life.main(['uninstall', '--allow-downgrade'])
+    assert error.value.code == 2
+    monkeypatch.setattr(life.os, 'geteuid', lambda: 501)
+    args.resolve_only = True
+    assert life.run_lifecycle('uninstall', args, installed, fetch, execute) == 'v1.0.1'
+    assert not executed

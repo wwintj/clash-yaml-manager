@@ -82,8 +82,8 @@ Required checks before mutation:
 3. GitHub repository write access, fixed default branch main, complete README markers and
    reviewed Unreleased notes, plus the semantic README narrative audit described above.
 4. Full pytest (including 10,410-rule round trip), Python compilation in memory, pip check,
-   bash -n for exactly eight shell files (`install.sh`, `remote-install.sh`,
-   `update.sh`, `remote-update.sh`, `uninstall.sh`, `httpsctl.sh`, `mihomoctl.sh`,
+   bash -n for exactly nine shell files (`install.sh`, `remote-install.sh`,
+   `update.sh`, `remote-update.sh`, `uninstall.sh`, `remote-uninstall.sh`, `httpsctl.sh`, `mihomoctl.sh`,
    `scripts/deploy-common.sh`), generated bootstrap synchronization, diff check,
    removed-email exclusion and a fixed byte checksum for the default YAML.
 5. ShellCheck when present; otherwise print unavailable. ShellCheck is not a runtime dependency.
@@ -237,8 +237,8 @@ machine's real /opt or system accounts. See [RELEASE.md](RELEASE.md) for user de
 
 ## Maintaining the bootstrap
 
-Edit `scripts/remote_lifecycle.py` and run `python3 scripts/build_bootstraps.py`; commit both
-generated `remote-install.sh` and `remote-update.sh`. `--check` detects drift. The duplicate
+Edit `scripts/remote_lifecycle.py` and run `python3 scripts/build_bootstraps.py`; commit all
+generated `remote-install.sh`, `remote-update.sh` and `remote-uninstall.sh`. `--check` detects drift. The duplicate
 embedded source (including the stdlib build-metadata helper from `core/install_info.py`)
 makes curl|bash self-contained. By default only the resolved stable commit archive supplies
 the installation scripts. Explicit main selection uses its resolved commit archive; network
