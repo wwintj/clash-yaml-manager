@@ -34,7 +34,9 @@ RELEASE_PINS = {'v1.8.0': ('7657f2302545e74b1e9c1544e27ead9491e0d2a1',
                 'v1.10.0': ('42caea7276f5acb8d3c4aae8b52101da4066e1dc',
                           '7b223e51f54540e121f98b6f2d4f5a72a08a23b8'),
                 'v1.10.1': ('1a7d0227421387d3299b697c807332ef71f2c0e7',
-                          'ab7b1c5ccfee0216d53e7deec05692bb463c373a')}
+                          'ab7b1c5ccfee0216d53e7deec05692bb463c373a'),
+                'v1.11.0': ('e1db2d0e50408e1d2191fdef1dc02def0877ccc5',
+                          '375ae88037ba181ad684e272983ce6ea6df6a646')}
 MAX_GIT_BYTES = 8 * 1024 * 1024
 
 
