@@ -68,6 +68,18 @@ for command in python3 systemctl curl getent useradd chown; do
   command -v "${command}" >/dev/null || { echo "缺少必要命令：${command}"; exit 1; }
 done
 
+# Verify runtime Python >= 3.10 before creating backups or touching the service.
+VENV_PYTHON=""
+REBUILD_VENV=false
+if [[ -x "${INSTALL_DIR}/venv/bin/python" ]] && python_is_supported "${INSTALL_DIR}/venv/bin/python"; then
+  VENV_PYTHON="${INSTALL_DIR}/venv/bin/python"
+else
+  VENV_PYTHON="$(select_venv_python)"
+  if [[ -d "${INSTALL_DIR}/venv" ]]; then
+    REBUILD_VENV=true
+  fi
+fi
+
 # Validate Python syntax and existing environment before changing deployed files.
 APP_PORT="$(python3 - "${CURRENT_DIR}" "${INSTALL_DIR}/.env" <<'PY'
 import base64
@@ -185,8 +197,12 @@ fi
 
 # Download/install dependencies before stopping the working service. The backed-up
 # venv is available for manual rollback if dependency installation fails.
+if [[ "${REBUILD_VENV}" == true ]]; then
+  echo "检测到现有虚拟环境 Python 版本低于 3.10，正在使用 ${VENV_PYTHON} 重建虚拟环境..."
+  rm -rf "${INSTALL_DIR}/venv"
+fi
 if [[ ! -d "${INSTALL_DIR}/venv" ]]; then
-  python3 -m venv "${INSTALL_DIR}/venv"
+  "${VENV_PYTHON}" -m venv "${INSTALL_DIR}/venv"
 fi
 "${INSTALL_DIR}/venv/bin/pip" install -r "${CURRENT_DIR}/requirements.txt"
 "${INSTALL_DIR}/venv/bin/pip" check

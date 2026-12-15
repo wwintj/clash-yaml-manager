@@ -107,6 +107,8 @@ v1.10.0 將 Web UI 與 Telegram 通知全面改為繁體中文介面（不再提
 
 v1.10.1 為穩定性、安全與部署修正版：外部 Raw／Base64 訂閱會略過狀態行與不支援協定並顯示計數警告，不再因單行而整份失敗；自動重新整理隔離單一訂閱的本機狀態錯誤；自訂 YAML 以錨點共用 `proxies` 清單的策略組不再混入彼此節點；GeoIP 讀取改用共享鎖；完整代理探測依逾時與節點數動態計算每批預算（15 秒逾時大面積失敗不再誤報引擎錯誤）；修正 VLESS／Trojan 查詢參數 `+` 號保真、`splithttp` 對應 `xhttp`、拒絕不支援傳輸及 `CN2`／`CN2-GT`／`AI`／`TG` 國家偵測誤判；內建 Bootstrap 5.3.3 與 CSP／安全回應標頭、強化登入雜湊防阻塞、`/change-password` 限速與 NAT64 SSRF 阻擋，並修正修改密碼視窗誤關、安裝重試、升級失敗回報與還原中繼資料、卸載保留預設 YAML，以及離線備份／恢復工具對實際執行檔與舊狀態檔的相容性。正式可用版本以頁首 Latest Stable 及 Release Notes 為準。
 
+v1.11.0 補齊遠端一鍵卸載腳本 `remote-uninstall.sh`（與 `remote-install.sh`、`remote-update.sh` 同源產生，預設解析最新 Stable Release、透過 `/dev/tty` 確認並持有 Deployment Guard），在 README 頂部集中展示一鍵安裝／升級／卸載三組命令；同時為 `install.sh` 與 `update.sh` 加入 Python ≥ 3.10 預檢與自動選擇（支援 `CLASH_PYTHON`、`python3.13`–`python3.10` 與 `/opt/python` 獨立安裝，升級時遇到舊版 Python < 3.10 的 `venv` 會於備份後自動重建，並拒絕 `/root` 下無法供 `clashyaml` 存取的直譯器）。正式可用版本以頁首 Latest Stable 及 Release Notes 為準。
+
 [長期登入與 CSRF](docs/SESSION_LIFETIME.md)：私人 `.env` 的 `SESSION_LIFETIME_DAYS` 預設 30、可設 1–3650 天，Cookie／簽章期限一致且活動續期，Runtime 顯示生效值。登出會清除目前瀏覽器的工作階段 Cookie，密碼或 Secret Key 變更會撤銷全部既有工作階段；已登入表單／Parse／Diff 在明確提交前取得 fresh CSRF token，不背景續命或重送拒絕的 POST。瀏覽器可能限制 Cookie 保存時間，不保證閒置 3650 天仍登入。
 
 [資料保留策略](docs/RETENTION_POLICY.md)：Upload／Generated Output／Web Overlay Backup 各自選擇 `timed` 或 `keep`，預設及舊 hours／days fallback 保留，Runtime 提示 keep 的磁碟容量責任。`/t/` 授權仍有限、可撤銷，與檔案保存分離；Fixed lifecycle 不變。Generate 草稿可明確勾選 `Keep draft until I clear it`，預設仍 30 天；只存於本機瀏覽器，節點 URL 可能包含憑證，需留意共用裝置。
@@ -352,7 +354,7 @@ HOURS 配置優先；未配置時 UPLOAD / OUTPUT 回退舊 `FILE_RETENTION_DAYS
 
 新版 direct／remote updater 先取得共同 Deployment Guard，並在副作用前驗證 Sidecar opt-in 設定；預設 OFF，沒有 Sidecar 收集。升級前會檢查原始碼語法、既有 `.env`、連接埠、固定 SECRET_KEY 及必要工具；備份程式、`mihomo-manifest.json`、templates、static、部署腳本與共用 helper、requirements、venv、`.env`、預設 YAML、帳戶標記和原 systemd service。備份放在腳本輸出的 `/root/clash-yaml-manager-update-backup-*` 私有目錄。接著更新依賴並 `pip check`，再確認專用帳戶、停止服務、備份既有 state，先提交認證雜湊再原子刪除舊憑據，然後複製程式、修復所有權與權限、daemon-reload、重啟並檢查本機 HTTP 回應；若在共用函式內失敗會印出回滾說明，且若重啟或健康檢查失敗會還原本次寫入的 `INSTALLATION.json`，避免重跑 `remote-update.sh` 誤報已為最新。備份 venv 需要額外磁碟空間。依賴仍在現有 venv 更新，失敗可能部分改動依賴；尚未實作完整 staging 或自動回滾。
 
-新版的安裝與升級會等待應用就緒：在約 30 秒期限內每秒重試公開的 `/healthz`，只有 HTTP 200 且 systemd active 才報告完成。失敗會顯示服務狀態與最近日誌，升級備份保留供手動回滾。v1.0.2 未包含此修復；新版的部署環境需 Python ≥3.10（Gunicorn ≥25.1.0）。
+新版的安裝與升級會等待應用就緒：在約 30 秒期限內每秒重試公開的 `/healthz`，只有 HTTP 200 且 systemd active 才報告完成。失敗會顯示服務狀態與最近日誌，升級備份保留供手動回滾。v1.0.2 未包含此修復；新版執行環境需 Python ≥3.10（Gunicorn ≥25.1.0、maxminddb ≥3.2.0）。若系統預設為較舊版本（例如 Debian 11 的 Python 3.9），安裝與升級會在預檢階段提前攔截並提示解法，亦會自動偵測 `CLASH_PYTHON`、`python3.10`–`python3.13` 或裝於 `/opt/python` 的獨立 Python 並在升級備份後自動重建舊 `venv`。
 
 失敗時不要重新執行安裝。依照輸出的備份目錄手動回滾：
 

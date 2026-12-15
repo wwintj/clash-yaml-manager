@@ -58,6 +58,8 @@ if [[ ! -f "${CURRENT_DIR}/app.py" || ! -f "${CURRENT_DIR}/requirements.txt" ]];
   exit 1
 fi
 
+VENV_PYTHON="$(select_venv_python)"
+
 if systemctl list-unit-files | grep -q "^${SERVICE_NAME}.service"; then
   echo "检测到已有 systemd 服务，正在停止旧服务..."
   systemctl stop "${SERVICE_NAME}" || true
@@ -141,7 +143,7 @@ PY
 
 echo "正在创建 Python 虚拟环境..."
 cd "${INSTALL_DIR}"
-python3 -m venv venv
+"${VENV_PYTHON}" -m venv venv
 
 echo "正在安装 Python 依赖..."
 "${INSTALL_DIR}/venv/bin/pip" install --upgrade pip

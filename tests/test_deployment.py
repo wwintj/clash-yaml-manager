@@ -851,3 +851,77 @@ def test_failed_update_reverts_installation_metadata(deployment):
     assert run().returncode != 0
     # Reverted so remote-update.sh will not falsely print "Already up to date."
     assert (installed / 'INSTALLATION.json').read_bytes() == old
+
+
+
+def test_update_preflight_rejects_python_below_310_before_backup(deployment):
+    installed, source, _, events, env, run = deployment
+    commands = Path(env['PATH'].split(os.pathsep)[0])
+    # Simulate a Debian 11 Python 3.9 venv and explicit Python 3.9 override.
+    old_py = commands / 'fake-py39'
+    executable(old_py, '''if [[ "$1" == -c && "$2" == *"version_info >= (3, 10)"* ]]; then exit 1; fi
+if [[ "$1" == -c && "$2" == *"version_info[:3]"* ]]; then echo 3.9.2; exit 0; fi
+exec "$TEST_PYTHON" "$@"
+''')
+    executable(installed / 'venv/bin/python', f'exec "{old_py}" "$@"\n')
+    env['CLASH_PYTHON'] = str(old_py)
+    result = run()
+    assert result.returncode != 0
+    assert '3.9.2' in result.stderr and 'Python >= 3.10' in result.stderr
+    assert not list(installed.parent.glob('upgrade-backup-*'))
+    assert not events.exists()
+
+
+def test_update_rebuilds_outdated_venv_with_clash_python_after_backup(deployment):
+    installed, source, _, events, env, run = deployment
+    commands = Path(env['PATH'].split(os.pathsep)[0])
+    old_py = commands / 'fake-py39'
+    executable(old_py, '''if [[ "$1" == -c && "$2" == *"version_info >= (3, 10)"* ]]; then exit 1; fi
+exec "$TEST_PYTHON" "$@"
+''')
+    fake_pip = installed.parent / 'saved-pip'
+    fake_pip.write_bytes((installed / 'venv/bin/pip').read_bytes()); fake_pip.chmod(0o700)
+    fake_py = installed.parent / 'saved-py'
+    fake_py.write_bytes((installed / 'venv/bin/python').read_bytes()); fake_py.chmod(0o700)
+    executable(installed / 'venv/bin/python', f'exec "{old_py}" "$@"\n')
+    (installed / 'venv/old-py39-marker').write_text('old\n')
+    new_py = commands / 'fake-py312'
+    executable(new_py, f'''if [[ "$1" == -m && "$2" == venv ]]; then
+  echo "rebuilt-venv $3" >> "$TEST_EVENTS"
+  mkdir -p "$3/bin"
+  cp "{fake_pip}" "$3/bin/pip"
+  cp "{fake_py}" "$3/bin/python"
+  exit 0
+fi
+exec "$TEST_PYTHON" "$@"
+''')
+    env['CLASH_PYTHON'] = str(new_py)
+    result = run()
+    assert result.returncode == 0, result.stderr + result.stdout
+    assert f'rebuilt-venv {installed / "venv"}' in events.read_text()
+    assert not (installed / 'venv/old-py39-marker').exists()
+    backup = next(installed.parent.glob('upgrade-backup-*'))
+    assert (backup / 'venv/old-py39-marker').read_text() == 'old\n'
+
+
+def test_install_preflight_rejects_root_located_or_old_python(deployment):
+    installed, events, env, run = prepare_fresh_install(deployment)
+    commands = Path(env['PATH'].split(os.pathsep)[0])
+    old_py = commands / 'fake-py39'
+    executable(old_py, '''if [[ "$1" == -c && "$2" == *"version_info >= (3, 10)"* ]]; then exit 1; fi
+if [[ "$1" == -c && "$2" == *"version_info[:3]"* ]]; then echo 3.9.2; exit 0; fi
+exec "$TEST_PYTHON" "$@"
+''')
+    env['CLASH_PYTHON'] = str(old_py)
+    result = run('install.sh', input_text='')
+    assert result.returncode != 0 and 'Python >= 3.10' in result.stderr
+    assert not installed.exists()
+    # /root/* interpreter check in select_venv_python.
+    probe = subprocess.run(
+        ['bash', '-c', f'set -euo pipefail; INSTALL_DIR="{installed}"; SERVICE_NAME=clash-yaml-manager; '
+                       f'SERVICE_FILE="{installed}/s.service"; source "{ROOT / "scripts/deploy-common.sh"}"; '
+                       'readlink() { echo /root/.local/share/uv/python/cpython-3.12/bin/python3; }; '
+                       f'CLASH_PYTHON="{sys.executable}" select_venv_python'],
+        capture_output=True, text=True,
+    )
+    assert probe.returncode != 0 and '/root' in probe.stderr and 'clashyaml' in probe.stderr

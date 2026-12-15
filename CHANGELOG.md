@@ -6,6 +6,10 @@
 
 - 新增遠端一鍵卸載腳本 `remote-uninstall.sh`（由 `scripts/remote_lifecycle.py` 與 `scripts/build_bootstraps.py` 與 `remote-install.sh`、`remote-update.sh` 同源產生），預設解析最新 Stable Release、透過 `/dev/tty` 進行確認提示，並持有所屬 Deployment Guard 避免與升級流程競爭；README 頂部亦集中展示一鍵安裝／升級／卸載三組命令。
 
+### Deployment
+
+- `install.sh` 與 `update.sh` 在預檢階段新增 Python ≥ 3.10 檢查與直譯器自動選擇（依序檢查 `CLASH_PYTHON`、`python3`、`python3.13`–`python3.10` 及 `/opt/python/*/bin/python3`）：在 Debian 11 等僅有 Python 3.9 的主機上會於建立備份或詢問密碼前提前停止並顯示清楚的處理步驟；若已提供或於 `/opt/python` 安裝 Python ≥ 3.10，升級會在備份舊 `venv` 後自動重建虛擬環境，並拒絕位於 `/root` 下無法供 `clashyaml` 服務帳戶存取的直譯器路徑。
+
 ## v1.10.1 - 2026-12-14
 
 ### Fixed

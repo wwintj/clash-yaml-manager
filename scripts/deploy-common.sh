@@ -10,6 +10,69 @@ HEALTH_SERVICE_NAME="${SERVICE_NAME}-health"
 HEALTH_SERVICE_FILE="${SERVICE_FILE%.service}-health.service"
 HEALTH_TIMER_FILE="${SERVICE_FILE%.service}-health.timer"
 
+python_is_supported() {
+  local bin="$1"
+  "${bin}" -c 'import sys; raise SystemExit(0 if sys.version_info >= (3, 10) else 1)' >/dev/null 2>&1
+}
+
+python_version_string() {
+  local bin="$1"
+  "${bin}" -c 'import sys; print(".".join(map(str, sys.version_info[:3])))' 2>/dev/null || echo "unknown"
+}
+
+select_venv_python() {
+  local candidate resolved current_ver opt_py
+  if [[ -n "${CLASH_PYTHON:-}" ]]; then
+    if [[ ! -x "${CLASH_PYTHON}" ]] && ! command -v "${CLASH_PYTHON}" >/dev/null 2>&1; then
+      echo "错误：CLASH_PYTHON 指向的解释器不存在或不可执行：${CLASH_PYTHON}" >&2
+      return 1
+    fi
+    if ! python_is_supported "${CLASH_PYTHON}"; then
+      current_ver="$(python_version_string "${CLASH_PYTHON}")"
+      echo "错误：CLASH_PYTHON 版本为 Python ${current_ver}，本项目需要 Python >= 3.10。" >&2
+      return 1
+    fi
+    resolved="$(readlink -f "$(command -v "${CLASH_PYTHON}" 2>/dev/null || printf '%s' "${CLASH_PYTHON}")" 2>/dev/null || printf '%s' "${CLASH_PYTHON}")"
+    case "${resolved}" in
+      /root|/root/*)
+        echo "错误：${resolved} 位于 /root 目录下，服务用户 ${SERVICE_USER} 无法访问；请安装到公共可读目录（如 /opt/python）后再重试。" >&2
+        return 1
+        ;;
+    esac
+    printf '%s\n' "${CLASH_PYTHON}"
+    return 0
+  fi
+
+  local -a candidates=(python3 python3.13 python3.12 python3.11 python3.10)
+  shopt -s nullglob
+  for opt_py in /opt/python/cpython-3.13*/bin/python3 /opt/python/cpython-3.12*/bin/python3 /opt/python/cpython-3.11*/bin/python3 /opt/python/cpython-3.10*/bin/python3 /opt/python/*/bin/python3; do
+    candidates+=("${opt_py}")
+  done
+  shopt -u nullglob
+
+  for candidate in "${candidates[@]}"; do
+    if command -v "${candidate}" >/dev/null 2>&1 && python_is_supported "${candidate}"; then
+      resolved="$(readlink -f "$(command -v "${candidate}")" 2>/dev/null || printf '%s' "${candidate}")"
+      case "${resolved}" in
+        /root|/root/*) continue ;;
+      esac
+      printf '%s\n' "${candidate}"
+      return 0
+    fi
+  done
+
+  current_ver="$(python_version_string python3)"
+  echo "错误：当前系统默认 Python 为 ${current_ver}，未找到可用的 Python >= 3.10（新版 gunicorn 与 maxminddb 要求 Python >= 3.10）。" >&2
+  echo "解决方法（二选一）：" >&2
+  echo "  1. 留在当前系统：用 uv 将独立 Python 3.12 安装到公共可读目录 /opt/python，再重新运行本脚本：" >&2
+  echo "       curl -LsSf https://astral.sh/uv/install.sh | sh && export PATH=\"\$HOME/.local/bin:\$HOME/.cargo/bin:\$PATH\"" >&2
+  echo "       mkdir -p /opt/python && chmod 755 /opt/python && UV_PYTHON_INSTALL_DIR=/opt/python uv python install 3.12" >&2
+  echo "       chown -R root:root /opt/python && chmod -R a+rX /opt/python" >&2
+  echo "     或通过环境变量指定已有 Python >= 3.10：sudo CLASH_PYTHON=/path/to/python3.12 bash ..." >&2
+  echo "  2. 升级系统至 Debian 12+ 或 Ubuntu 22.04+。" >&2
+  return 1
+}
+
 service_account_matches() {
   local account account_name _account_pass account_uid account_gid account_comment account_home account_shell
   [[ -f "${ACCOUNT_MARKER}" && ! -L "${ACCOUNT_MARKER}" ]] || return 1
