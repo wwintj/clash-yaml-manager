@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## v1.11.0 - 2026-12-15
+
 ### Added
 
 - 新增遠端一鍵卸載腳本 `remote-uninstall.sh`（由 `scripts/remote_lifecycle.py` 與 `scripts/build_bootstraps.py` 與 `remote-install.sh`、`remote-update.sh` 同源產生），預設解析最新 Stable Release、透過 `/dev/tty` 進行確認提示，並持有所屬 Deployment Guard 避免與升級流程競爭；README 頂部亦集中展示一鍵安裝／升級／卸載三組命令。
