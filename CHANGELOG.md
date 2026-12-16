@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## v1.12.0 - 2026-12-16
+
 ### Added
 
 - 新增遠端整合管理選單腳本 `remote-manage.sh`（與 `remote-install.sh`、`remote-update.sh`、`remote-uninstall.sh` 同源產生，預設解析最新 Stable Release），透過單一入口提供一鍵安裝、一鍵升級、一鍵卸載、服務狀態與近期日誌、重新啟動服務及受管 HTTPS 狀態檢查，亦支援直接子命令（`install` / `update` / `uninstall` / `status` / `logs` / `restart` / `https`）。
