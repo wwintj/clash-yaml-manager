@@ -1,4 +1,4 @@
-"""Stdlib bootstrap embedded into all three curl|bash entrypoints (install/update/uninstall). Stable by default; main requires explicit selection."""
+"""Stdlib bootstrap embedded into all four curl|bash entrypoints (install/update/uninstall/manage). Stable by default; main requires explicit selection."""
 import argparse
 import json
 import os
@@ -256,20 +256,143 @@ def _run_lifecycle(mode, args, install_dir, fetch, execute):
         return tag or commit
 
 
+def inspect_local_status(install_dir=INSTALL_DIR, runner=subprocess.run):
+    installed = (install_dir / 'app.py').is_file()
+    build = '未安裝'
+    if installed:
+        version_file = install_dir / 'VERSION'
+        if version_file.is_file():
+            try:
+                current = version_file.read_text(encoding='utf-8').rstrip('\n')
+                version_tuple(current)
+                info = read_install_info(install_dir, current)
+                build = '已安裝 (' + display_build(current, info) + ')'
+            except (OSError, ValueError, LifecycleError):
+                build = '已安裝 (版本中繼資料異常)'
+        else:
+            build = '已安裝 (legacy / 無 VERSION)'
+    service = 'unknown'
+    try:
+        result = runner(['systemctl', 'is-active', 'clash-yaml-manager'],
+                        capture_output=True, text=True)
+        state = (result.stdout or '').strip()
+        service = state if state else ('inactive' if result.returncode else 'active')
+    except OSError:
+        service = 'unavailable'
+    return installed, build, service
+
+
+def read_menu_choice(prompt='請輸入選項編號 [0-6]: ', prompt_reader=None):
+    if prompt_reader is not None:
+        return prompt_reader(prompt)
+    try:
+        with open('/dev/tty', 'r', encoding='utf-8', errors='replace') as terminal:
+            sys.stdout.write(prompt)
+            sys.stdout.flush()
+            line = terminal.readline()
+            return '0' if line == '' else line.strip()
+    except OSError:
+        raise LifecycleError(
+            'Management menu needs an interactive terminal, or pass a direct action '
+            '(install, update, uninstall, status, logs, restart, https).'
+        ) from None
+
+
+def run_local_action(action, install_dir=INSTALL_DIR, runner=subprocess.run):
+    if action in ('status', 'logs'):
+        if not (install_dir / 'app.py').is_file():
+            print('尚未偵測到已安裝的 clash-yaml-manager（目錄：' + str(install_dir) + '）。', flush=True)
+            return action
+        if action == 'status':
+            runner(['systemctl', 'status', 'clash-yaml-manager', '--no-pager'])
+            runner(['journalctl', '-u', 'clash-yaml-manager', '-n', '30', '--no-pager'])
+        else:
+            runner(['journalctl', '-u', 'clash-yaml-manager', '-n', '50', '--no-pager'])
+        return action
+    if action == 'restart':
+        if not (install_dir / 'app.py').is_file():
+            raise LifecycleError('Existing installation not found; install first.')
+        runner(['systemctl', 'restart', 'clash-yaml-manager'], check=True)
+        result = runner(['systemctl', 'is-active', 'clash-yaml-manager'], capture_output=True, text=True)
+        print('Service status: ' + ((result.stdout or '').strip() or 'unknown'), flush=True)
+        return action
+    if action == 'https':
+        httpsctl = install_dir / 'httpsctl.sh'
+        if not httpsctl.is_file():
+            raise LifecycleError('httpsctl.sh not found in ' + str(install_dir) + '; install or upgrade first.')
+        runner(['bash', str(httpsctl), 'status'])
+        print('提示：啟用／續簽／停用 HTTPS 請執行 sudo bash ' + str(httpsctl) + ' enable|renew|disable', flush=True)
+        return action
+    raise LifecycleError('Unsupported management action: ' + str(action))
+
+
+def run_manage(args, install_dir=INSTALL_DIR, fetch=download, execute=execute_script,
+               runner=subprocess.run, prompt_reader=None):
+    if args.resolve_only:
+        return run_lifecycle('install', args, install_dir, fetch, execute)
+    if os.geteuid() != 0:
+        raise LifecycleError('Please run with sudo/root.')
+    action = getattr(args, 'action', None)
+    if not action:
+        _, build, service = inspect_local_status(install_dir, runner=runner)
+        print('==========================================================', flush=True)
+        print('  Clash YAML Manager 管理選單', flush=True)
+        print('==========================================================', flush=True)
+        print(f'  安裝狀態 : {build}', flush=True)
+        print(f'  服務狀態 : {service}', flush=True)
+        print('----------------------------------------------------------', flush=True)
+        print('  1. 一鍵安裝（Stable 最新版）', flush=True)
+        print('  2. 一鍵升級（保留設定與資料）', flush=True)
+        print('  3. 一鍵卸載（安全備份並清理）', flush=True)
+        print('  4. 查看服務狀態與近期日誌', flush=True)
+        print('  5. 重新啟動服務', flush=True)
+        print('  6. HTTPS 憑證管理（httpsctl.sh status）', flush=True)
+        print('  0. 退出', flush=True)
+        print('----------------------------------------------------------', flush=True)
+        choice = read_menu_choice(prompt_reader=prompt_reader)
+        mapping = {
+            '1': 'install',
+            '2': 'update',
+            '3': 'uninstall',
+            '4': 'status',
+            '5': 'restart',
+            '6': 'https',
+            '0': 'quit',
+        }
+        if choice not in mapping:
+            raise LifecycleError(f'無效的選項：{choice}（請輸入 0-6）。')
+        action = mapping[choice]
+        if action == 'quit':
+            print('已退出管理選單。', flush=True)
+            return 'quit'
+    if action in ('install', 'update', 'uninstall'):
+        if action != 'update' and args.allow_downgrade:
+            raise LifecycleError('--allow-downgrade applies only to update')
+        return run_lifecycle(action, args, install_dir, fetch, execute)
+    return run_local_action(action, install_dir, runner=runner)
+
+
 def main(argv=None):
-    parser = argparse.ArgumentParser(description='Install/update/uninstall using Stable by default; explicitly select main for development testing.')
-    parser.add_argument('mode', choices=('install', 'update', 'uninstall'))
+    parser = argparse.ArgumentParser(description='Install/update/uninstall/manage using Stable by default; explicitly select main for development testing.')
+    parser.add_argument('mode', choices=('install', 'update', 'uninstall', 'manage'))
+    parser.add_argument('action', nargs='?', choices=('install', 'update', 'uninstall', 'status', 'logs', 'restart', 'https'),
+                        help='Optional direct action for manage mode')
     parser.add_argument('--channel', choices=('stable', 'main'), default='stable')
     parser.add_argument('--version', help='Pin a published stable release, vX.Y.Z or X.Y.Z')
     parser.add_argument('--allow-downgrade', action='store_true')
     parser.add_argument('--resolve-only', action='store_true', help='Read-only stable tag lookup; no root needed')
     args = parser.parse_args(argv)
+    if args.mode != 'manage' and args.action is not None:
+        parser.error('Direct action applies only to manage')
     if args.channel == 'main' and args.version:
         parser.error('--version cannot be combined with --channel main')
-    if args.mode != 'update' and args.allow_downgrade:
+    if args.mode not in ('update', 'manage') and args.allow_downgrade:
         parser.error('--allow-downgrade applies only to update')
     try:
-        run_lifecycle(args.mode, args)
+        if args.mode == 'manage':
+            run_manage(args)
+        else:
+            run_lifecycle(args.mode, args)
     except DeploymentGuardError as error:
         parser.exit(error.exit_code, 'Deployment guard refused: ' + error.code + '\n')
     except (LifecycleError, ValueError, OSError, subprocess.CalledProcessError) as error:

@@ -15,6 +15,7 @@ const audit = [];
 const knownOldCopy = ['安全令牌已刷新', '节点解析失败', 'Policy 配置无效', '没有提供任何有效的新节点', 'Generate as 其他节点'];
 async function navigate(page, action) { await Promise.all([page.waitForNavigation(),action()]); }
 async function upload(page) {
+  await page.evaluate(() => { const d = document.getElementById('advanced-options'); if (d) d.open = true; });
   await page.locator('#yaml-source').selectOption('custom');
   await page.locator('[name=yaml_file]').setInputFiles({name:'ui.yaml',mimeType:'application/yaml',buffer:Buffer.from(source)});
 }
@@ -145,6 +146,7 @@ async function check(page,name,width,shotSelector) {
       await page.keyboard.press('Tab');assert(await page.evaluate(()=>document.activeElement.matches('button,a,input,select,textarea')));
       // Compactness must not turn a main form action into an unnecessary full-width block.
       if(width>=768) assert(await page.locator('#generate-yaml').evaluate(e=>e.getBoundingClientRect().width<e.closest('form').getBoundingClientRect().width*.75));
+      await page.evaluate(() => { const d = document.getElementById('advanced-options'); if (d) d.open = true; });
       const groupLabels=await page.locator('[name=special_groups]').evaluateAll(controls=>controls.map(e=>e.closest('label').innerText.trim()));
       assert.equal(groupLabels.length,8);assert(groupLabels.every(Boolean),'Every policy checkbox must have a visible label');
       // Real Bootstrap modal, keyboard focus, close and non-empty password copy.
@@ -157,7 +159,7 @@ async function check(page,name,width,shotSelector) {
       assert(await page.getByLabel('目前密碼',{exact:true}).evaluate(e=>document.activeElement===e));
       assert(await page.getByLabel('目前密碼',{exact:true}).evaluate(e=>parseFloat(getComputedStyle(e).outlineWidth)>0));
       await check(page,'password-dialog',width,width===390?'#changePasswordModal':null);
-      await Promise.all([page.evaluate(()=>new Promise(resolve=>document.getElementById('changePasswordModal').addEventListener('hidden.bs.modal',()=>resolve(true),{once:true}))),page.keyboard.press('Escape')]);
+      await Promise.all([page.evaluate(()=>new Promise(resolve=>document.getElementById('changePasswordModal').addEventListener('hidden.bs.modal',()=>resolve(true),{once:true}))),page.locator('#changePasswordModal .btn-close').click()]);
       await page.locator('#changePasswordModal').waitFor({state:'hidden'});
       assert(await trigger.evaluate(e=>document.activeElement===e));
       await page.locator('#batch_nodes').fill('PRIVATE_BAD_NODE');
@@ -181,6 +183,7 @@ async function check(page,name,width,shotSelector) {
       await navigate(page,()=>page.locator('#generate-yaml').click());
       const edit=page.url();assert(edit.endsWith('/edit'));await check(page,'fixed-edit',width,'#process-form');
       // Expand existing local form controls without saving, fetching or probing.
+      await page.evaluate(() => { const d = document.getElementById('advanced-options'); if (d) d.open = true; });
       assert(await page.locator('#health-settings [data-health-interval]').isHidden());
       await page.locator('#policy_country_groups_type').selectOption('url-test');
       await page.locator('#policy_special_groups_type').selectOption('load-balance');

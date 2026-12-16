@@ -136,6 +136,7 @@ if [[ -d "${INSTALL_DIR}" ]]; then
 
     echo "正在删除项目目录：${INSTALL_DIR}"
     rm -rf "${INSTALL_DIR}"
+    remove_cli_shortcut
     echo "项目目录已删除。"
 
     # Only an account created and recorded by this project's scripts is eligible.

@@ -98,3 +98,15 @@ def test_bootstrap_is_self_hosted_and_security_headers_are_set(logged_in):
                   'vendor/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js'):
         served = logged_in.get('/static/' + asset)
         assert served.status_code == 200 and len(served.data) > 50_000
+
+
+def test_simplified_ui_disclosure_and_settings_cli_commands(logged_in):
+    home = logged_in.get('/').text
+    assert 'id="advanced-options"' in home
+    assert '<details id="advanced-options" class="ui-disclosure mt-4">' in home
+    assert 'id="generate-result"' not in home  # No empty placeholder table before generating
+    assert '使用與安全說明' in home
+    settings = logged_in.get('/settings').text
+    assert '一鍵維運命令（SSH）' in settings
+    assert 'remote-manage.sh' in settings and 'remote-update.sh' in settings and 'remote-uninstall.sh' in settings
+    assert 'copy-command-btn' in settings

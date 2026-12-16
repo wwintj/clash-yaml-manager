@@ -1,13 +1,18 @@
-<section class="terminal-panel mb-4" aria-label="國家偵測"><div class="panel-inner">
-  <h2 class="panel-title">國家偵測</h2>
-  <label class="form-label" for="country-geoip">GeoIP 備援</label>
-  <select class="form-select terminal-select" id="country-geoip" name="country_geoip">
-    {% if country_geoip not in ['off','literal-ip'] %}<option value="{{ country_geoip }}" selected>無效模式</option>{% endif %}
-    <option value="off" {% if country_geoip == 'off' %}selected{% endif %}>關閉</option>
-    <option value="literal-ip" {% if country_geoip == 'literal-ip' %}selected{% endif %}>僅限公開 IP 位址</option>
-  </select>
-  <p class="form-text">偵測順序：手動指定 → 名稱偵測 → GeoIP → 未知。僅離線查詢，不會解析主機名稱；已知國家與手動指定一律優先。</p>
-  {% if geoip_status.status == 'Not installed' %}<p class="form-text" data-geoip-warning>尚未安裝 GeoIP 資料庫，未知節點將維持「未知」，仍可正常產生。</p>
-  {% elif geoip_status.status != 'Ready' %}<p class="form-text" data-geoip-warning>GeoIP 資料庫無法使用或無效，未知節點將維持「未知」，仍可正常產生。</p>{% endif %}
-  <p class="form-text">請在<a href="{{ url_for('settings.index') }}">設定</a>中管理自備的相容 .mmdb。資料庫變更只影響下一次重新產生，不會改動既有的固定訂閱 YAML。</p>
-</div></section>
+<div class="ui-subpanel" aria-label="國家偵測">
+  <h3 class="ui-subpanel-title">國家偵測</h3>
+  <div class="row g-3 align-items-start">
+    <div class="col-md-5">
+      <label class="form-label" for="country-geoip">GeoIP 備援</label>
+      <select class="form-select terminal-select" id="country-geoip" name="country_geoip">
+        {% if country_geoip not in ['off','literal-ip'] %}<option value="{{ country_geoip }}" selected>無效模式</option>{% endif %}
+        <option value="off" {% if country_geoip == 'off' %}selected{% endif %}>關閉</option>
+        <option value="literal-ip" {% if country_geoip == 'literal-ip' %}selected{% endif %}>僅限公開 IP 位址</option>
+      </select>
+    </div>
+    <div class="col-md-7">
+      <p class="form-text mt-md-4 mb-1">順序：手動指定 → 名稱偵測 → GeoIP（僅離線查詢公開 IP）→ 未知。資料庫請於<a href="{{ url_for('settings.index') }}">設定</a>管理。</p>
+      {% if geoip_status.status == 'Not installed' %}<p class="form-text mb-0" data-geoip-warning>尚未安裝 GeoIP 資料庫，未知節點將維持「未知」，仍可正常產生。</p>
+      {% elif geoip_status.status != 'Ready' %}<p class="form-text mb-0" data-geoip-warning>GeoIP 資料庫無法使用或無效，未知節點將維持「未知」，仍可正常產生。</p>{% endif %}
+    </div>
+  </div>
+</div>

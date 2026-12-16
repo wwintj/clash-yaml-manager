@@ -9,6 +9,31 @@ REFRESH_TIMER_FILE="${SERVICE_FILE%.service}-refresh.timer"
 HEALTH_SERVICE_NAME="${SERVICE_NAME}-health"
 HEALTH_SERVICE_FILE="${SERVICE_FILE%.service}-health.service"
 HEALTH_TIMER_FILE="${SERVICE_FILE%.service}-health.timer"
+CLI_BIN_DIR="${CLASH_CLI_BIN_DIR:-/usr/local/bin}"
+CLI_SHORTCUT_PATH="${CLI_BIN_DIR}/cym"
+
+install_cli_shortcut() {
+  # Only touch /usr/local/bin when running as real root (or an explicit test bin dir).
+  if [[ "${CLI_BIN_DIR}" == "/usr/local/bin" && "${EUID}" -ne 0 ]]; then
+    return 0
+  fi
+  if [[ -f "${INSTALL_DIR}/remote-manage.sh" && -d "${CLI_BIN_DIR}" && -w "${CLI_BIN_DIR}" ]]; then
+    cat > "${CLI_SHORTCUT_PATH}" <<EOF
+#!/usr/bin/env bash
+exec bash "${INSTALL_DIR}/remote-manage.sh" "\$@"
+EOF
+    chmod 755 "${CLI_SHORTCUT_PATH}"
+  fi
+}
+
+remove_cli_shortcut() {
+  if [[ "${CLI_BIN_DIR}" == "/usr/local/bin" && "${EUID}" -ne 0 ]]; then
+    return 0
+  fi
+  if [[ -f "${CLI_SHORTCUT_PATH}" && ! -L "${CLI_SHORTCUT_PATH}" ]] && grep -Fq "remote-manage.sh" "${CLI_SHORTCUT_PATH}" 2>/dev/null; then
+    rm -f "${CLI_SHORTCUT_PATH}"
+  fi
+}
 
 python_is_supported() {
   local bin="$1"

@@ -1,102 +1,145 @@
-              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-            <div class="ui-form-group">
-              <label class="form-label" for="yaml-source">{{ '01 / 基礎 YAML' if fixed_editor else '01 / YAML 來源' }}</label>
-              <select id="yaml-source" name="yaml_source" class="form-select terminal-select mb-2" aria-label="YAML 來源"><option value="default">預設 YAML</option><option value="custom">自訂 YAML</option></select>
-              <div id="source-hint" class="form-text mb-2" role="status"></div>
-              <input class="form-control terminal-file" type="file" name="yaml_file" aria-label="上傳 YAML 檔案" accept=".yaml,.yml">
-              <div class="form-text">{% if fixed_editor %}基礎 YAML 決定設定模板。已儲存自訂 YAML 時，上傳欄留空即可保留；節點來源請在下方另行設定。{% else %}上傳 Clash/Mihomo YAML；未選擇檔案時使用伺服器預設 YAML。{% endif %}</div>
-            </div>
-
-            {% if not fixed_editor %}
-            <div class="ui-form-group">
-              <label class="form-label" for="node-update-mode">節點更新模式</label>
-              <select id="node-update-mode" name="node_update_mode" class="form-select terminal-select" aria-describedby="node-update-help">
-                <option value="replace" {% if node_update_mode != 'merge' %}selected{% endif %}>取代現有節點</option>
-                <option value="merge" {% if node_update_mode == 'merge' %}selected{% endif %}>與現有節點合併</option>
-              </select>
-              <div id="node-update-help" class="form-text">取代：移除來源節點，改用本次提交的節點。合併：保留來源節點並追加本次提交的節點，名稱不可與現有節點衝突。</div>
-            </div>
-            {% endif %}
-            {% if fixed_editor %}<h3 class="panel-title mb-3">02 / 節點來源 — 手動節點</h3><p class="form-text">若外部來源已提供節點，手動節點可以留空。</p>{% endif %}
-            <div class="ui-form-group">
-              <label class="form-label" for="batch_nodes">02 / 批次節點</label>
-              <textarea id="batch_nodes" class="form-control terminal-input" name="batch_nodes" rows="9" placeholder="US|tim|vmess://xxxx&#10;TW|TW55|vmess://xxxx&#10;KP|CHUNCHEON|vmess://xxxx&#10;HK|GIA|vmess://xxxx"></textarea>
-              <div class="form-text">每行一筆：國家|名稱|URI、名稱|URI 或 URI；支援 VMess / VLESS / Trojan / Shadowsocks / Hysteria2。國家未知時會顯示警告，但仍可產生。</div>
-            </div>
-
-            <div class="ui-form-group">
-              <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-3">
-                <div>
-                  <label class="form-label mb-1">03 / 輔助多節點</label>
-                  <div class="form-text">可新增多個節點。國家留空時自動偵測；「解析節點」與「產生」都會包含這些列。</div>
-                </div>
-                <button type="button" id="add-node-row" class="btn btn-outline-terminal btn-terminal btn-sm">+ 新增一列</button>
-              </div>
-
-              <div id="aux-node-rows">
-                <div class="node-row">
-                  <div class="row g-3 align-items-end">
-                    <div class="col-md-3">
-                      <label class="form-label">國家</label>
-                      <input class="form-control terminal-input country-search mb-1" type="search" placeholder="搜尋國家／ISO 代碼" aria-label="搜尋國家">
-                      <select class="form-select terminal-select aux-country" aria-label="國家">
-                        <option value="">自動偵測</option>
-                        {% for code, info in country_mapping.items() %}
-                          <option value="{{ code }}">{{ info.emoji }} {{ code }} · {{ info.traditional }}</option>
-                        {% endfor %}
-                      </select>
-                    </div>
-                    <div class="col-md-3">
-                      <label class="form-label">節點名稱</label>
-                      <input type="text" class="form-control terminal-input aux-name" aria-label="節點名稱" placeholder="GIA">
-                    </div>
-                    <div class="col-md-5">
-                      <label class="form-label">節點連結</label>
-                      <input type="text" class="form-control terminal-input aux-link" aria-label="節點連結" placeholder="vmess://、vless://、trojan://、ss://、hysteria2:// 或 hy2:// 連結">
-                    </div>
-                    <div class="col-md-1 d-grid">
-                      <button type="button" class="btn btn-danger-terminal btn-terminal btn-sm remove-node-row">刪除</button>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              <div id="aux-node-alert" class="terminal-alert error mt-3 d-none"></div>
-            </div>
-
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <input type="hidden" name="aux_nodes" id="aux-nodes-data">
             <input type="hidden" name="node_overrides" id="node-overrides-data">
+
+            <div class="ui-form-group">
+              <div class="ui-field-header">
+                <label class="form-label" for="batch_nodes">{{ '手動節點（選填）' if fixed_editor else '貼上節點' }}</label>
+                {% if not fixed_editor %}
+                <div class="ui-draft-bar">
+                  <span id="draft-status" class="form-text" role="status">草稿自動儲存／保留 30 天／僅限此瀏覽器</span>
+                  <button type="button" class="clear-draft btn btn-outline-terminal btn-terminal btn-sm">清除草稿</button>
+                </div>
+                {% endif %}
+              </div>
+              <textarea id="batch_nodes" class="form-control terminal-input" name="batch_nodes" rows="9" placeholder="每行貼上一條節點連結，例如：&#10;US|tim|vmess://xxxx&#10;TW|TW55|vless://xxxx&#10;HK|GIA|hysteria2://xxxx"></textarea>
+              <div class="form-text">{% if fixed_editor %}若外部來源已提供節點，手動節點可以留空。{% endif %}每行一筆：國家|名稱|URI、名稱|URI 或 URI；支援 VMess / VLESS / Trojan / Shadowsocks / Hysteria2。</div>
+            </div>
+
             <div class="ui-form-group">
               <div class="ui-actions">
-              <button type="button" id="parse-nodes" class="btn btn-outline-terminal btn-terminal">解析節點</button>
-              {% if not fixed_editor %}<button type="button" id="preview-yaml-diff" class="btn btn-outline-terminal btn-terminal">預覽 YAML 變更</button>{% endif %}
-              <span id="parse-summary" class="form-text" role="status">變更尚未解析</span>
+                {% if not fixed_editor %}
+                <button type="submit" id="generate-yaml" name="action" value="generate" class="btn btn-green btn-terminal ui-primary">產生 YAML</button>
+                {% endif %}
+                <button type="button" id="parse-nodes" class="btn btn-outline-terminal btn-terminal">解析節點</button>
+                {% if not fixed_editor %}
+                <button type="button" id="preview-yaml-diff" class="btn btn-outline-terminal btn-terminal">預覽 YAML 變更</button>
+                {% endif %}
+                <span id="parse-summary" class="form-text m-0" role="status">變更尚未解析</span>
               </div>
               <div id="parse-preview" class="mt-3"></div>
             </div>
+
             {% if fixed_editor %}{% include '_external_sources.html' %}{% endif %}
-                  <section class="terminal-panel mb-4">
-        <div class="panel-inner">
-          <div class="panel-title-row">
-            <h2 class="panel-title">04 / 策略選項</h2>
-            <span class="panel-subtitle">選用分組</span>
-          </div>
 
-          <p class="helper-text mb-3">勾選的分組會加入所有新節點，預設不勾選。</p>
+            {% set advanced_open = (not fixed_editor and (node_update_mode == 'merge' or country_geoip != 'off')) or (fixed_editor and (saved_custom or country_geoip != 'off' or policy_fields.policy_country_groups_type != 'preserve' or policy_fields.policy_special_groups_type != 'preserve' or (health_policy_fields and health_policy_fields.health_policy_mode != 'off'))) %}
+            <details id="advanced-options" class="ui-disclosure mt-4"{% if advanced_open %} open{% endif %}>
+              <summary class="ui-disclosure-summary">
+                <span class="ui-disclosure-title">
+                  <span>進階選項</span>
+                  <span id="advanced-summary" class="ui-disclosure-meta">{{ '基礎 YAML · 輔助節點 · 策略與偵測' if fixed_editor else '預設 YAML · 取代模式' }}</span>
+                </span>
+              </summary>
+              <div class="ui-disclosure-body">
+                <div class="ui-subpanel">
+                  <h3 class="ui-subpanel-title">{{ '基礎 YAML' if fixed_editor else 'YAML 來源與更新模式' }}</h3>
+                  <div class="row g-3">
+                    <div class="{{ 'col-md-6' if not fixed_editor else 'col-md-5' }}">
+                      <label class="form-label" for="yaml-source">{{ '基礎 YAML' if fixed_editor else 'YAML 來源' }}</label>
+                      <select id="yaml-source" name="yaml_source" class="form-select terminal-select" aria-label="YAML 來源">
+                        <option value="default">預設 YAML</option>
+                        <option value="custom">自訂 YAML</option>
+                      </select>
+                      <div id="source-hint" class="form-text" role="status"></div>
+                    </div>
+                    {% if not fixed_editor %}
+                    <div class="col-md-6">
+                      <label class="form-label" for="node-update-mode">節點更新模式</label>
+                      <select id="node-update-mode" name="node_update_mode" class="form-select terminal-select" aria-describedby="node-update-help">
+                        <option value="replace" {% if node_update_mode != 'merge' %}selected{% endif %}>取代現有節點</option>
+                        <option value="merge" {% if node_update_mode == 'merge' %}selected{% endif %}>與現有節點合併</option>
+                      </select>
+                      <div id="node-update-help" class="form-text">取代：移除來源節點；合併：保留來源節點並追加新節點。</div>
+                    </div>
+                    {% endif %}
+                    <div class="{{ 'col-12' if not fixed_editor else 'col-md-7' }}">
+                      <label class="form-label" for="yaml-file-input">上傳自訂 YAML</label>
+                      <input id="yaml-file-input" class="form-control terminal-file" type="file" name="yaml_file" aria-label="上傳 YAML 檔案" accept=".yaml,.yml">
+                      <div class="form-text">{% if fixed_editor %}已儲存自訂 YAML 時，上傳欄留空即可保留。{% else %}選擇「自訂 YAML」時上傳 Clash/Mihomo 設定檔；留空使用預設 YAML。{% endif %}</div>
+                    </div>
+                  </div>
+                </div>
 
-          <div class="row g-2">
-            {% for group in default_special_groups %}
-              <div class="col-md-6">
-                <label class="terminal-check">
-                  <input class="form-check-input" type="checkbox" name="special_groups" value="{{ group }}" form="process-form" id="special_group_{{ loop.index }}">
-                  <span>{{ {'🎥 奈飞节点':'🎥 Netflix 節點','📹 油管视频':'📹 YouTube 影片','💬 Ai平台':'💬 AI 平台','📲 电报消息':'📲 Telegram 訊息'}.get(group, group) }}</span>
-                </label>
+                <div class="ui-subpanel">
+                  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                    <div>
+                      <h3 class="ui-subpanel-title mb-1">輔助多節點</h3>
+                      <div class="form-text mt-0">逐行指定國家、名稱與連結；國家留空時自動偵測。</div>
+                    </div>
+                    <button type="button" id="add-node-row" class="btn btn-outline-terminal btn-terminal btn-sm">+ 新增一列</button>
+                  </div>
+
+                  <div id="aux-node-rows">
+                    <div class="node-row">
+                      <div class="row g-2 align-items-end">
+                        <div class="col-md-3">
+                          <label class="form-label">國家</label>
+                          <input class="form-control terminal-input country-search mb-1" type="search" placeholder="搜尋國家／ISO 代碼" aria-label="搜尋國家">
+                          <select class="form-select terminal-select aux-country" aria-label="國家">
+                            <option value="">自動偵測</option>
+                            {% for code, info in country_mapping.items() %}
+                              <option value="{{ code }}">{{ info.emoji }} {{ code }} · {{ info.traditional }}</option>
+                            {% endfor %}
+                          </select>
+                        </div>
+                        <div class="col-md-3">
+                          <label class="form-label">節點名稱</label>
+                          <input type="text" class="form-control terminal-input aux-name" aria-label="節點名稱" placeholder="GIA">
+                        </div>
+                        <div class="col-md-5">
+                          <label class="form-label">節點連結</label>
+                          <input type="text" class="form-control terminal-input aux-link" aria-label="節點連結" placeholder="vmess://、vless://、trojan://、ss://、hysteria2:// 或 hy2://">
+                        </div>
+                        <div class="col-md-1 d-grid">
+                          <button type="button" class="btn btn-danger-terminal btn-terminal btn-sm remove-node-row">刪除</button>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div id="aux-node-alert" class="terminal-alert error mt-3 d-none"></div>
+                </div>
+
+                <div class="ui-subpanel">
+                  <h3 class="ui-subpanel-title">策略選項</h3>
+                  <p class="form-text mt-0 mb-3">勾選的分組會加入所有新節點，預設不勾選。</p>
+                  <div class="row g-2">
+                    {% for group in default_special_groups %}
+                      <div class="col-sm-6 col-lg-3">
+                        <label class="terminal-check">
+                          <input class="form-check-input" type="checkbox" name="special_groups" value="{{ group }}" form="process-form" id="special_group_{{ loop.index }}">
+                          <span>{{ {'🎥 奈飞节点':'🎥 Netflix 節點','📹 油管视频':'📹 YouTube 影片','💬 Ai平台':'💬 AI 平台','📲 电报消息':'📲 Telegram 訊息'}.get(group, group) }}</span>
+                        </label>
+                      </div>
+                    {% endfor %}
+                  </div>
+                </div>
+
+                {% include '_policy_engine.html' %}
+
+                {% include '_country_detection.html' %}
+
+                {% if fixed_editor %}
+                {% include '_health_policy.html' %}
+                {% else %}
+                <div class="ui-subpanel">
+                  <h3 class="ui-subpanel-title">草稿隱私與保留</h3>
+                  <div class="form-check mb-2">
+                    <input class="form-check-input" type="checkbox" id="keep-draft" aria-describedby="draft-privacy">
+                    <label class="form-check-label" for="keep-draft">保留草稿，直到我手動清除</label>
+                  </div>
+                  <p id="draft-privacy" class="form-text mb-0">草稿僅儲存在此瀏覽器（可能包含敏感節點連結，共用電腦請點「清除草稿」）。</p>
+                </div>
+                {% endif %}
               </div>
-            {% endfor %}
-          </div>
-        </div>
-      </section>
-
-{% include '_policy_engine.html' %}
-
-{% include '_country_detection.html' %}
+            </details>

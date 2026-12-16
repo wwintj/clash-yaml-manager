@@ -420,7 +420,7 @@ def test_refresh_real_systemd_verify_if_available(deployment):
         assert result.returncode == 0, result.stderr
 
 
-@pytest.mark.parametrize('script', ['install.sh', 'update.sh', 'remote-install.sh', 'remote-update.sh', 'uninstall.sh', 'remote-uninstall.sh', 'scripts/deploy-common.sh'])
+@pytest.mark.parametrize('script', ['install.sh', 'update.sh', 'remote-install.sh', 'remote-update.sh', 'uninstall.sh', 'remote-uninstall.sh', 'remote-manage.sh', 'scripts/deploy-common.sh'])
 def test_shell_syntax(script):
     result = subprocess.run(['bash', '-n', str(ROOT / script)], capture_output=True, text=True)
     assert result.returncode == 0, result.stderr
@@ -925,3 +925,32 @@ exec "$TEST_PYTHON" "$@"
         capture_output=True, text=True,
     )
     assert probe.returncode != 0 and '/root' in probe.stderr and 'clashyaml' in probe.stderr
+
+
+def test_cym_cli_shortcut_installed_updated_and_safely_removed(deployment, tmp_path):
+    installed, source, _, _, env, run = deployment
+    shutil.copy2(ROOT / 'remote-manage.sh', source / 'remote-manage.sh')
+    cli_bin = tmp_path / 'cli-bin'
+    cli_bin.mkdir()
+    env['CLASH_CLI_BIN_DIR'] = str(cli_bin)
+    # Upgrade installs/updates the cym shortcut pointing at the installed remote-manage.sh.
+    up = run()
+    assert up.returncode == 0, up.stderr + up.stdout
+    shortcut = cli_bin / 'cym'
+    assert shortcut.is_file() and os.access(shortcut, os.X_OK)
+    assert f'"{installed}/remote-manage.sh"' in shortcut.read_text()
+    # Uninstall (retaining directory) keeps the shortcut; deleting directory removes our shortcut.
+    keep = run('uninstall.sh', input_text='n\n')
+    assert keep.returncode == 0, keep.stderr + keep.stdout
+    assert shortcut.is_file()
+    delete = run('uninstall.sh', input_text='y\nn\n')
+    assert delete.returncode == 0, delete.stderr + delete.stdout
+    assert not shortcut.exists()
+    # Unrelated cym executable must never be deleted on uninstall.
+    unrelated = cli_bin / 'cym'
+    unrelated.write_text('#!/usr/bin/env bash\necho unrelated\n')
+    unrelated.chmod(0o755)
+    installed.mkdir(exist_ok=True)
+    delete2 = run('uninstall.sh', input_text='y\nn\n')
+    assert delete2.returncode == 0, delete2.stderr + delete2.stdout
+    assert unrelated.is_file() and 'unrelated' in unrelated.read_text()

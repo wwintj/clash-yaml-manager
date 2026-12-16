@@ -19,7 +19,7 @@ def render(mode):
 
 
 def main():
-    for mode in ('install', 'update', 'uninstall'):
+    for mode in ('install', 'update', 'uninstall', 'manage'):
         path = ROOT / f'remote-{mode}.sh'
         expected = render(mode)
         if '--check' in sys.argv:

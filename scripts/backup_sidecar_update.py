@@ -239,7 +239,7 @@ def quiet_evidence(held, external_quiet, evidence=None):
         known = known or bool(arguments and os.path.basename(arguments[0]) == 'mihomo')
         known = known or (pid not in ancestors and any(os.path.basename(item) in
                 ('update.sh', 'remote-update.sh', 'install.sh', 'remote-install.sh',
-                 'uninstall.sh', 'remote-uninstall.sh', 'httpsctl.sh', 'mihomoctl.sh') for item in arguments))
+                 'uninstall.sh', 'remote-uninstall.sh', 'remote-manage.sh', 'httpsctl.sh', 'mihomoctl.sh') for item in arguments))
         require(not known, 'KNOWN_BACKGROUND_WRITER')
     held.validate()
     evidence['known_background_jobs'] = 'NONE_OBSERVED'

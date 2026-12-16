@@ -141,6 +141,8 @@
       diffSummary.textContent = ''; diffStatus.textContent = '預覽中…';
       const file = form.querySelector('[name=yaml_file]');
       if (document.getElementById('yaml-source').value === 'custom' && !file.files.length) {
+        const advanced = document.getElementById('advanced-options');
+        if (advanced) advanced.open = true;
         diffStatus.textContent = '無法預覽：需要重新選擇自訂 YAML 檔案。';
         return;
       }
@@ -169,7 +171,11 @@
       const source = document.getElementById('yaml-source');
       if (source.value === 'custom' && !form.querySelector('[name=yaml_file]').files.length &&
           form.dataset.savedCustom !== 'true') {
-        event.preventDefault(); document.getElementById('source-hint').textContent = '需要重新選擇自訂 YAML 檔案。'; return;
+        event.preventDefault();
+        const advanced = document.getElementById('advanced-options');
+        if (advanced) advanced.open = true;
+        document.getElementById('source-hint').textContent = '需要重新選擇自訂 YAML 檔案。';
+        return;
       }
       // The server always parses the latest text and overrides, even without Parse Nodes.
       summary.textContent = '正在解析最新輸入並產生 YAML…';
@@ -186,6 +192,6 @@
         copy.textContent = '已複製';
       } catch (_) {copy.textContent = '請手動選取並複製連結';}
     });
-    if (location.hash === '#generate-result') document.getElementById('generate-result').scrollIntoView();
+    if (location.hash === '#generate-result') document.getElementById('generate-result')?.scrollIntoView();
   });
 })(typeof window === 'undefined' ? globalThis : window);

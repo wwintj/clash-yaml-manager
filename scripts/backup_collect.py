@@ -56,6 +56,7 @@ ROOT_OMISSIONS = {'venv': 'directory', 'uploads': 'directory', 'outputs': 'direc
                   'app.py': 'file', 'requirements.txt': 'file', 'install.sh': 'file',
                   'update.sh': 'file', 'uninstall.sh': 'file', 'remote-install.sh': 'file',
                   'remote-update.sh': 'file', 'remote-uninstall.sh': 'file',
+                  'remote-manage.sh': 'file',
                   'httpsctl.sh': 'file', 'mihomoctl.sh': 'file',
                   'mihomo-manifest.json': 'file',
                   'HTTPS_DEPLOYMENT.json': 'file', '.httpsctl.lock': 'file'}

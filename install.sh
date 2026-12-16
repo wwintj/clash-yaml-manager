@@ -196,6 +196,8 @@ if ! wait_for_application 30; then
   exit 1
 fi
 
+install_cli_shortcut
+
 SERVER_IP="服务器IP"
 if command -v curl >/dev/null 2>&1; then
   SERVER_IP="$(curl -s --max-time 3 https://api.ipify.org || true)"
@@ -211,6 +213,7 @@ echo "安全提示：当前为 HTTP，登录密码会以明文传输。建议尽
 echo "或仅通过 SSH 隧道 / VPN 访问。说明见 docs/HTTPS.md。"
 echo ""
 echo "服务管理命令:"
+echo "  sudo cym                         # 一键管理菜单（安装/升级/卸载/状态）"
 echo "  systemctl status ${SERVICE_NAME}"
 echo "  systemctl restart ${SERVICE_NAME}"
 echo "  systemctl stop ${SERVICE_NAME}"

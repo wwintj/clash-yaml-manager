@@ -28,7 +28,7 @@ UNITS = {'clash-yaml-manager.service', 'clash-yaml-manager-refresh.service',
          'clash-yaml-manager-refresh.timer', 'clash-yaml-manager-health.service',
          'clash-yaml-manager-health.timer'}
 SCRIPTS = {'install.sh', 'update.sh', 'remote-install.sh', 'remote-update.sh',
-           'uninstall.sh', 'remote-uninstall.sh', 'httpsctl.sh', 'mihomoctl.sh'}
+           'uninstall.sh', 'remote-uninstall.sh', 'remote-manage.sh', 'httpsctl.sh', 'mihomoctl.sh'}
 OMISSIONS = ['NGINX', 'TLS', 'UFW', 'OS_PACKAGES', 'EXTERNAL_ACCOUNTS', 'MIHOMO',
              'UPLOADS_OUTPUTS', 'WEB_BACKUPS_LOGS', 'OFF_HOST_BACKUPS',
              'VOLATILE_LOCKS', 'ACL_XATTR_CAPABILITIES_RESTORE_UNSUPPORTED']

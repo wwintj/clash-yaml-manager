@@ -1,13 +1,31 @@
 <section id="overview" class="terminal-panel settings-section" aria-label="設定總覽"><div class="panel-inner">
   <h3 class="panel-title">總覽</h3>
   <dl class="settings-metadata">
-    <dt>應用程式版本／基礎 VERSION</dt><dd>{{ base_version }}</dd>
-    <dt>已安裝建置</dt><dd>{{ app_version }}</dd>
-    <dt>通道</dt><dd>{{ build_channel }}</dd>
+    <dt>應用程式版本／基礎 VERSION</dt><dd class="mono">{{ base_version }}</dd>
+    <dt>已安裝建置</dt><dd class="mono">{{ app_version }}</dd>
+    <dt>通道</dt><dd class="mono">{{ build_channel }}</dd>
     <dt>GeoIP 狀態</dt><dd>{{ database.status | ui_label }}</dd>
     <dt>Mihomo 狀態（本機檔案）</dt><dd>{{ engine.status | ui_label }}</dd>
     <dt>固定訂閱</dt><dd data-fixed-count>{{ fixed_counts.total if fixed_counts else '無法使用' }}</dd>
     <dt>啟用中／已停用</dt><dd>{{ fixed_counts.active if fixed_counts else '無法使用' }} / {{ fixed_counts.disabled if fixed_counts else '無法使用' }}</dd>
   </dl>
   <p class="form-text">僅顯示本機應用程式狀態。此頁面不會檢查新版本、探測節點，也不會檢查實際的 systemd 單元狀態。</p>
+
+  <div class="ui-subpanel">
+    <h4 class="ui-subpanel-title">一鍵維運命令（SSH）</h4>
+    <p class="form-text mt-0 mb-3">為確保安全，Web 介面不具備 root 權限；請於 VPS 終端透過以下命令進行安裝、升級、卸載或開啟管理選單（已安裝主機亦可直接執行 <code>sudo cym</code>）。</p>
+    <div class="ui-cmd-list">
+      {% for label, cmd in [
+        ('管理選單', 'curl -fsSL https://raw.githubusercontent.com/wwintj/clash-yaml-manager/main/remote-manage.sh | sudo bash'),
+        ('一鍵升級', 'curl -fsSL https://raw.githubusercontent.com/wwintj/clash-yaml-manager/main/remote-update.sh | sudo bash'),
+        ('一鍵卸載', 'curl -fsSL https://raw.githubusercontent.com/wwintj/clash-yaml-manager/main/remote-uninstall.sh | sudo bash')
+      ] %}
+      <div class="ui-cmd-row">
+        <span class="ui-cmd-label">{{ label }}</span>
+        <code class="ui-cmd-code">{{ cmd }}</code>
+        <button type="button" class="btn btn-outline-terminal btn-terminal btn-sm copy-command-btn" data-copy-text="{{ cmd }}">複製</button>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
 </div></section>

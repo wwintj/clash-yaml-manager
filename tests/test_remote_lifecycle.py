@@ -270,3 +270,40 @@ def test_remote_uninstall_rejects_allow_downgrade_and_allows_resolve_only(harnes
     args.resolve_only = True
     assert life.run_lifecycle('uninstall', args, installed, fetch, execute) == 'v1.0.1'
     assert not executed
+
+
+def test_remote_manage_resolve_only_and_menu_actions(harness, monkeypatch, capsys):
+    installed, _, executed, _, fetch, execute, args = harness
+    args.action = None
+    # --resolve-only works without root and executes nothing.
+    monkeypatch.setattr(life.os, 'geteuid', lambda: 501)
+    args.resolve_only = True
+    assert life.run_manage(args, installed, fetch, execute) == 'v1.0.1'
+    assert not executed
+    # Non-root without --resolve-only is refused.
+    args.resolve_only = False
+    with pytest.raises(life.LifecycleError, match='sudo/root'):
+        life.run_manage(args, installed, fetch, execute)
+    # Root interactive menu: 0 quits cleanly.
+    monkeypatch.setattr(life.os, 'geteuid', lambda: 0)
+    commands_run = []
+    def fake_runner(cmd, **kwargs):
+        commands_run.append(cmd)
+        return subprocess.CompletedProcess(cmd, 0, stdout='active\n', stderr='')
+    assert life.run_manage(args, installed, fetch, execute, runner=fake_runner, prompt_reader=lambda _: '0') == 'quit'
+    out = capsys.readouterr().out
+    assert 'Clash YAML Manager 管理選單' in out and '已安裝 (1.0.0)' in out
+    # Choice 2 dispatches to update lifecycle.
+    assert life.run_manage(args, installed, fetch, execute, runner=fake_runner, prompt_reader=lambda _: '2') == 'v1.0.1'
+    assert executed and executed[-1][1] == 'update'
+    # Direct actions: status, restart, https.
+    (installed / 'httpsctl.sh').write_text('#!/usr/bin/env bash\n')
+    for direct in ('status', 'restart', 'https'):
+        args.action = direct
+        assert life.run_manage(args, installed, fetch, execute, runner=fake_runner) == direct
+    assert any(cmd[:2] == ['systemctl', 'restart'] for cmd in commands_run)
+    assert any(cmd[:2] == ['bash', str(installed / 'httpsctl.sh')] for cmd in commands_run)
+    # Invalid menu choice fails closed.
+    args.action = None
+    with pytest.raises(life.LifecycleError, match='無效的選項'):
+        life.run_manage(args, installed, fetch, execute, runner=fake_runner, prompt_reader=lambda _: '9')

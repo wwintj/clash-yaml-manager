@@ -23,8 +23,8 @@ DEFAULT_SHA256 = 'bc24dc51c528f7410c7e566f91c82883d2a2574ae3b359847e7ecfd8541905
 PRIVATE_EMAIL = 'wwintj' + '@gmail.com'
 RAW = f'https://raw.githubusercontent.com/{REPO}/main'
 SHELL_SCRIPTS = ('install.sh', 'remote-install.sh', 'update.sh', 'remote-update.sh',
-                 'uninstall.sh', 'remote-uninstall.sh', 'httpsctl.sh', 'mihomoctl.sh',
-                 'scripts/deploy-common.sh')
+                 'uninstall.sh', 'remote-uninstall.sh', 'remote-manage.sh',
+                 'httpsctl.sh', 'mihomoctl.sh', 'scripts/deploy-common.sh')
 
 
 class ReleaseError(RuntimeError):
@@ -89,7 +89,7 @@ def update_readme(text, version):
         raise ReleaseError('README contains the removed contact address.')
     text = replace_marker(text, 'RELEASE',
         f'**Latest Stable: [v{version}](https://github.com/{REPO}/releases/tag/v{version})**')
-    for mode, marker in [('install', 'INSTALL'), ('update', 'UPDATE'), ('uninstall', 'UNINSTALL')]:
+    for mode, marker in [('manage', 'MANAGE'), ('install', 'INSTALL'), ('update', 'UPDATE'), ('uninstall', 'UNINSTALL')]:
         text = replace_marker(text, marker,
             f'```bash\ncurl -fsSL {RAW}/remote-{mode}.sh | sudo bash\n```')
     return text
@@ -289,7 +289,7 @@ def execute_release(plan, dry_run=False, root=ROOT):
     latest = api(f'repos/{REPO}/releases/latest')
     verify_release(latest, plan['tag'], extract_notes(plan['files']['CHANGELOG.md'], plan['version']))
     print('GitHub Release: ' + url, flush=True)
-    for mode in ('install', 'update', 'uninstall'):
+    for mode in ('install', 'update', 'uninstall', 'manage'):
         resolved = run(['bash', f'remote-{mode}.sh', '--resolve-only'], root)
         if f'Resolved stable: {plan["tag"]}' not in resolved.splitlines():
             raise ReleaseError(f'remote-{mode} did not resolve the published stable tag.')

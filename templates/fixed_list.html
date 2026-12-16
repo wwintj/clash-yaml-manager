@@ -3,10 +3,12 @@
 {% block workspace %}
 <section class="terminal-panel"><div class="panel-inner">
   <div class="panel-title-row flex-wrap gap-3">
-    <h2 class="panel-title">固定訂閱</h2>
+    <div>
+      <h2 class="panel-title">固定訂閱</h2>
+      <p class="helper-text mb-0 mt-1">URL 維持固定，直到變更前綴、重新產生連結或刪除訂閱。</p>
+    </div>
     <a href="{{ url_for('fixed.create') }}" class="btn btn-green btn-terminal ui-primary">建立固定訂閱</a>
   </div>
-  <p class="helper-text">已儲存的訂閱會保持相同 URL，直到你變更前綴、重新產生連結或刪除訂閱。</p>
   {% if entries %}
   <div id="fixed-toolbar" class="fixed-toolbar" role="group" aria-label="訂閱清單控制項" hidden>
     <div class="fixed-search-control"><label for="fixed-search" class="form-label">搜尋訂閱</label><input id="fixed-search" type="search" class="form-control terminal-input" placeholder="搜尋訂閱…" autocomplete="off"></div>

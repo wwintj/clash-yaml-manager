@@ -16,9 +16,19 @@ Hysteria2 / HY2 自 Stable v1.4.0 起提供，維持既定支援範圍；目前�
 
 ---
 
-## 一鍵安裝／升級／卸載
+## 一鍵管理／安裝／升級／卸載
 
-在 Ubuntu VPS 上直接執行以下任一命令（均預設解析最新 Stable Release，失敗不會自動退回 main）：
+在 Ubuntu / Debian VPS 上直接執行以下任一命令（均預設解析最新 Stable Release，失敗不會自動退回 main）：
+
+### 一鍵管理選單（推薦：安裝／升級／卸載／狀態／HTTPS 整合入口）
+
+<!-- MANAGE:START -->
+```bash
+curl -fsSL https://raw.githubusercontent.com/wwintj/clash-yaml-manager/main/remote-manage.sh | sudo bash
+```
+<!-- MANAGE:END -->
+
+開啟互動式選單，依數字鍵即可完成安裝、升級、卸載、查看服務狀態與近期日誌、重新啟動服務或檢查受管 HTTPS 狀態。安裝或升級完成後會在本機自動註冊捷徑命令 `cym`，之後登入 VPS 直接執行 `sudo cym`（或直接指定子命令，如 `sudo cym update`、`sudo cym status`、`sudo cym restart`）即可管理。
 
 ### 一鍵安裝
 
@@ -108,6 +118,8 @@ v1.10.0 將 Web UI 與 Telegram 通知全面改為繁體中文介面（不再提
 v1.10.1 為穩定性、安全與部署修正版：外部 Raw／Base64 訂閱會略過狀態行與不支援協定並顯示計數警告，不再因單行而整份失敗；自動重新整理隔離單一訂閱的本機狀態錯誤；自訂 YAML 以錨點共用 `proxies` 清單的策略組不再混入彼此節點；GeoIP 讀取改用共享鎖；完整代理探測依逾時與節點數動態計算每批預算（15 秒逾時大面積失敗不再誤報引擎錯誤）；修正 VLESS／Trojan 查詢參數 `+` 號保真、`splithttp` 對應 `xhttp`、拒絕不支援傳輸及 `CN2`／`CN2-GT`／`AI`／`TG` 國家偵測誤判；內建 Bootstrap 5.3.3 與 CSP／安全回應標頭、強化登入雜湊防阻塞、`/change-password` 限速與 NAT64 SSRF 阻擋，並修正修改密碼視窗誤關、安裝重試、升級失敗回報與還原中繼資料、卸載保留預設 YAML，以及離線備份／恢復工具對實際執行檔與舊狀態檔的相容性。正式可用版本以頁首 Latest Stable 及 Release Notes 為準。
 
 v1.11.0 補齊遠端一鍵卸載腳本 `remote-uninstall.sh`（與 `remote-install.sh`、`remote-update.sh` 同源產生，預設解析最新 Stable Release、透過 `/dev/tty` 確認並持有 Deployment Guard），在 README 頂部集中展示一鍵安裝／升級／卸載三組命令；同時為 `install.sh` 與 `update.sh` 加入 Python ≥ 3.10 預檢與自動選擇（支援 `CLASH_PYTHON`、`python3.13`–`python3.10` 與 `/opt/python` 獨立安裝，升級時遇到舊版 Python < 3.10 的 `venv` 會於備份後自動重建，並拒絕 `/root` 下無法供 `clashyaml` 存取的直譯器）。正式可用版本以頁首 Latest Stable 及 Release Notes 為準。
+
+目前 `main` 開發中更新：全面精簡 Web UI（單列緊湊頁首、首屏聚焦批次節點與「產生 YAML」、將低頻進階選項與使用說明收進可折疊區塊並依狀態動態摘要、生成結果改為按需置頂呈現，並升級為現代極簡深色視覺與「設定 → 總覽」唯讀一鍵維運命令複製列）；新增整合式互動管理選單 `remote-manage.sh`（與其餘遠端腳本同源產生、預設鎖定 Stable Release）與本機快捷命令 `sudo cym`（安裝／升級自動註冊、刪除安裝目錄時自動安全清理）。正式可用版本以頁首 Latest Stable 及 Release Notes 為準。
 
 [長期登入與 CSRF](docs/SESSION_LIFETIME.md)：私人 `.env` 的 `SESSION_LIFETIME_DAYS` 預設 30、可設 1–3650 天，Cookie／簽章期限一致且活動續期，Runtime 顯示生效值。登出會清除目前瀏覽器的工作階段 Cookie，密碼或 Secret Key 變更會撤銷全部既有工作階段；已登入表單／Parse／Diff 在明確提交前取得 fresh CSRF token，不背景續命或重送拒絕的 POST。瀏覽器可能限制 Cookie 保存時間，不保證閒置 3650 天仍登入。
 

@@ -171,7 +171,7 @@ echo "备份目录: ${BACKUP_DIR}"
 echo "正在备份当前安装目录..."
 mkdir -p "${BACKUP_DIR}"
 
-for item in VERSION INSTALLATION.json HTTPS_DEPLOYMENT.json mihomo-manifest.json app.py requirements.txt install.sh uninstall.sh update.sh remote-install.sh remote-update.sh remote-uninstall.sh httpsctl.sh mihomoctl.sh core templates static scripts venv .service-account; do
+for item in VERSION INSTALLATION.json HTTPS_DEPLOYMENT.json mihomo-manifest.json app.py requirements.txt install.sh uninstall.sh update.sh remote-install.sh remote-update.sh remote-uninstall.sh remote-manage.sh httpsctl.sh mihomoctl.sh core templates static scripts venv .service-account; do
   if [[ -e "${INSTALL_DIR}/${item}" ]]; then
     cp -a "${INSTALL_DIR}/${item}" "${BACKUP_DIR}/"
   fi
@@ -290,6 +290,8 @@ if ! wait_for_application 30; then
   upgrade_failed
   exit 1
 fi
+
+install_cli_shortcut
 
 echo "=========================================================="
 echo "升级完成。"

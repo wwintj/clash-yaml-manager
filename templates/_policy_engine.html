@@ -1,7 +1,6 @@
-<section class="terminal-panel mb-4" aria-label="策略引擎"><div class="panel-inner">
-  <h2 class="panel-title">策略引擎</h2>
-  <p class="helper-text">保留：沿用 YAML 既有的分組行為；手動選擇：由使用者手動切換；延遲測試（URL-Test）：優先使用延遲較低的節點；故障轉移（Fallback）：依序使用備援節點；負載平衡（Load-Balance）：分散流量。</p>
-  <p class="form-text">{% if fixed_editor %}下方的健康感知篩選預設關閉，可選擇排除近期確認「不健康」的代理候選節點，候選不足時保守保留（fail-open）。{% else %}此版本的健康觀測結果不會自動移除節點。{% endif %}這些選項只會產生用戶端策略，不會在伺服器端執行健康檢查。</p>
+<div class="ui-subpanel" aria-label="策略引擎">
+  <h3 class="ui-subpanel-title">策略引擎</h3>
+  <p class="form-text mt-0 mb-3">自訂國家組與特殊組的用戶端分組策略（保留原設定／手動選擇／URL-Test／Fallback／Load-Balance）；不會在伺服器端執行健康檢查。</p>
   <div class="row g-3">
   {% for scope, label in [('country_groups', '國家組'), ('special_groups', '特殊組')] %}
     {% set prefix = 'policy_' + scope + '_' %}
@@ -16,10 +15,10 @@
         {% endfor %}
       </select>
       <div data-policy-options {% if not automatic %}hidden{% endif %}>
-        <p class="form-text">只有分配到此受管分組的已產生代理節點會成為候選，不包含 DIRECT 與巢狀分組。{% if fixed_editor %}健康感知篩選需另行啟用，且不會為候選節點排序。{% else %}健康觀測結果不會為候選節點排序或移除候選節點。{% endif %}</p>
+        <p class="form-text">僅包含此受管分組的代理節點，不含 DIRECT 與巢狀分組。</p>
         <label class="form-label mt-2" for="{{ prefix }}url">用戶端測試 URL</label>
         <input class="form-control terminal-input" name="{{ prefix }}url" id="{{ prefix }}url" type="url" maxlength="2048" value="{{ policy_fields[prefix + 'url'] }}" data-policy-option="common" {% if not automatic %}disabled{% endif %}>
-        <div class="form-text">支援 HTTP/HTTPS，包含用戶端本機目標；伺服器不會存取此 URL。</div>
+        <div class="form-text">支援 HTTP/HTTPS，伺服器不會存取此 URL。</div>
         <label class="form-label mt-2" for="{{ prefix }}interval">間隔（秒）</label>
         <input class="form-control terminal-input" name="{{ prefix }}interval" id="{{ prefix }}interval" type="number" min="30" max="86400" value="{{ policy_fields[prefix + 'interval'] }}" data-policy-option="common" {% if not automatic %}disabled{% endif %}>
         <label class="form-label mt-2" for="{{ prefix }}lazy">延遲測試（lazy）</label>
@@ -43,4 +42,4 @@
     </div>
   {% endfor %}
   </div>
-</div></section>
+</div>
