@@ -214,8 +214,10 @@ def show_plan(plan, root=ROOT):
 
 
 def verify_release(item, tag, notes):
+    actual = (item.get('body') or '').replace('\r\n', '\n').strip()
+    expected = notes.replace('\r\n', '\n').strip()
     if (item.get('tag_name') != tag or item.get('name') != tag or item.get('draft') is not False
-            or item.get('prerelease') is not False or (item.get('body') or '').strip() != notes.strip()):
+            or item.get('prerelease') is not False or actual != expected):
         raise ReleaseError('Existing Release metadata differs; it will not be overwritten.')
     return item['html_url']
 
@@ -248,7 +250,7 @@ def publish_tag(tag, root=ROOT):
         return verify_release(existing, tag, notes)
     with tempfile.TemporaryDirectory(prefix='clash-release-notes-') as work:
         path = Path(work) / 'notes.md'
-        path.write_text(notes + '\n')
+        path.write_text(notes.replace('\r\n', '\n') + '\n', encoding='utf-8', newline='\n')
         try:
             run(['gh', 'release', 'create', tag, '--repo', REPO, '--verify-tag', '--title', tag,
                  '--notes-file', str(path), '--latest'], root)

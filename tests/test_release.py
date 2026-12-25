@@ -420,3 +420,13 @@ def test_release_candidate_contract_rejects_unsafe_structure(change):
     elif change == 'swallowed_failure': named['Validate with Phase C evidence']['run'] += 'true\n'
     with pytest.raises(AssertionError):
         assert_release_candidate_contract(workflow)
+
+
+def test_verify_release_normalizes_crlf_notes_without_accepting_content_drift():
+    notes = '### Changed\n\n- 更新規則\n'
+    item = dict(tag_name='v1.12.1', name='v1.12.1', draft=False, prerelease=False,
+                body='### Changed\r\n\r\n- 更新規則\r\n', html_url='https://example.test/v1.12.1')
+    assert r.verify_release(item, 'v1.12.1', notes) == 'https://example.test/v1.12.1'
+    item['body'] = '### Changed\r\n\r\n- 不同內容\r\n'
+    with pytest.raises(r.ReleaseError, match='Existing Release metadata differs'):
+        r.verify_release(item, 'v1.12.1', notes)
