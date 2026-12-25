@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## v1.12.1 - 2026-12-26
+
 ### Changed
 
 - 更新內建預設 YAML 模板（`defaults/default.yaml`）路由規則集，維持既有的動態國家分組架構（22 個功能策略組、`proxies: []`）與連接埠／DNS 設定不變：移除先前重複歸類在 `🌍 国外媒体` 下的 62 條 AI 規則；於 `💬 Ai平台` 補齊 `antigravity`、`grok.com`、`clau.de`、`geminiweb-pa.clients*.google.com`、`notebooklm-pa.googleapis.com` 等規則，並更新約 500 條海外、直連與廣告過濾規則；同時無損去除 175 條完全重複的規則行（保留首次命中順序，共 10,585 條規則）。既有安裝升級時仍依保留契約不覆寫既有 `defaults/default.yaml`。
