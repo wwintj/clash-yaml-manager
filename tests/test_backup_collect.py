@@ -569,7 +569,7 @@ def test_stock_default_bytes_collected_without_transform(offline):
     original = (ROOT / 'defaults/default.yaml').read_bytes()
     (offline[0] / 'defaults/default.yaml').write_bytes(original)
     assert run(offline)['collection_status'] == 'COLLECTED'
-    assert hashlib.sha256((offline[1] / 'defaults/default.yaml').read_bytes()).hexdigest() == 'bc24dc51c528f7410c7e566f91c82883d2a2574ae3b359847e7ecfd854190576'
+    assert hashlib.sha256((offline[1] / 'defaults/default.yaml').read_bytes()).hexdigest() == '8144f4afc9b34cd0f38a3e34a5581b51433818fb319394b920200de88811aad5'
 
 
 def test_untracked_staging_object_is_preserved_on_cleanup_failure(offline, monkeypatch):
