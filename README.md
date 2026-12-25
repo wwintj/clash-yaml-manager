@@ -121,6 +121,8 @@ v1.11.0 補齊遠端一鍵卸載腳本 `remote-uninstall.sh`（與 `remote-insta
 
 v1.12.0 全面精簡 Web UI（單列緊湊頁首、首屏聚焦批次節點與「產生 YAML」、將低頻進階選項與使用說明收進可折疊區塊並依狀態動態摘要、生成結果改為按需置頂呈現，並升級為現代極簡深色視覺與「設定 → 總覽」唯讀一鍵維運命令複製列）；新增整合式互動管理選單 `remote-manage.sh`（與其餘遠端腳本同源產生、預設鎖定 Stable Release）與本機快捷命令 `sudo cym`（安裝／升級自動註冊、刪除安裝目錄時自動安全清理）。正式可用版本以頁首 Latest Stable 及 Release Notes 為準。
 
+v1.12.1 更新內建預設模板 `defaults/default.yaml` 規則集：完整保留既有的 22 個功能策略組、動態國家分組與連接埠／DNS 設定，移除舊模板中重複出現在 `🌍 国外媒体` 下的 62 條 AI 規則、補齊最新 AI 平台（如 `antigravity`、`grok.com`、`clau.de`、`geminiweb-pa`、`notebooklm-pa`）與海外／直連／廣告過濾規則，並無損去除 175 條完全重複行（共 10,585 條規則）。既有安裝升級仍維持不覆寫既有 `defaults/default.yaml` 的保護契約。正式可用版本以頁首 Latest Stable 及 Release Notes 為準。
+
 [長期登入與 CSRF](docs/SESSION_LIFETIME.md)：私人 `.env` 的 `SESSION_LIFETIME_DAYS` 預設 30、可設 1–3650 天，Cookie／簽章期限一致且活動續期，Runtime 顯示生效值。登出會清除目前瀏覽器的工作階段 Cookie，密碼或 Secret Key 變更會撤銷全部既有工作階段；已登入表單／Parse／Diff 在明確提交前取得 fresh CSRF token，不背景續命或重送拒絕的 POST。瀏覽器可能限制 Cookie 保存時間，不保證閒置 3650 天仍登入。
 
 [資料保留策略](docs/RETENTION_POLICY.md)：Upload／Generated Output／Web Overlay Backup 各自選擇 `timed` 或 `keep`，預設及舊 hours／days fallback 保留，Runtime 提示 keep 的磁碟容量責任。`/t/` 授權仍有限、可撤銷，與檔案保存分離；Fixed lifecycle 不變。Generate 草稿可明確勾選 `Keep draft until I clear it`，預設仍 30 天；只存於本機瀏覽器，節點 URL 可能包含憑證，需留意共用裝置。

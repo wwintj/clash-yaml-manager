@@ -48,7 +48,7 @@ def test_exact_diff_generate_download_mixed_aux_policy(web,logged_in,readers,yam
     generated=Path(web.DIR_OUTPUTS,context['output_filename']).read_bytes()
     assert generated==expected and logged_in.get(context['download_url']).data==expected
     result=YAML(typ='safe').load(generated)
-    if yaml_source=='default':assert len(result['rules'])==10410
+    if yaml_source=='default':assert len(result['rules'])==10585
     new=result['proxies'][-6:]
     assert [node['type'] for node in new]==['vmess','hysteria2','vless','trojan','ss','hysteria2']
     assert all(node['password']==PASSWORD for node in new if node['type']=='hysteria2')

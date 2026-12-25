@@ -71,7 +71,7 @@ def test_default_fixed_survives_output_retention_with_base_snapshot(web, logged_
                     dict(name='Default source', prefix='default-source', yaml_source='default', batch_nodes='US|Default|' + LINK))
     assert response.status_code == 303
     entry = web.fixed_subscriptions.list()[0]
-    assert entry['rule_count'] == 10410
+    assert entry['rule_count'] == 10585
     files = web.fixed_subscriptions.directory / entry['id'] / entry['revision']
     assert (files / 'base.yaml').read_bytes() == Path(web.DEFAULT_YAML_PATH).read_bytes()
     now = web.time.time()

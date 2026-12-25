@@ -13,7 +13,13 @@ v1.6.0 Phase 1 明確授權刪除六個靜態國家組及其引用，因此 Defa
 `8bab3bfaa428e32ad02f7be9be276bc56c54f2be` runtime 配合新模板重現相同位元組；
 該次模板清理沒有修改 generator、Policy Engine 或 YAML runtime。
 Phase 2 的明確 Default profile 排序由 selector 與 HTTP 測試另外驗證；
-這份通用 append golden 與原 Custom golden 均保持不變。
+這份通用 append golden 與原 Custom golden 均保持原邊界。
+v1.12.1 經明確審核更新 `defaults/default.yaml` 內建規則集（維持既有動態國家分組、
+連接埠、DNS 與 `proxies: []` 結構不變，移除 `🌍 国外媒体` 下 62 條誤重複的 AI 規則、
+新增最新 AI／海外／直連／廣告規則並無損去除完全重複行，共 10,585 條規則），
+驗證非 `rules` 區段生成結果與先前完全位元組一致後，將 `preserve-default.sha256`
+更新為 `f395f82d0eb575645db7ff0a4b42d1125f8aebf653a71df9795ab258d2740483`；
+Custom golden 保持不變。
 
 節點、國家指派及選中的 `media` 組定義於 `tests/test_policy_engine.py`。
 UUID／端點都是測試資料。測試比較省略 policy 與明確 Preserve / Preserve 的

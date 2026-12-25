@@ -26,7 +26,7 @@ AU = '🇦🇺 澳大利亚节点'
 UNKNOWN = '🌐 其他节点'
 PRIMARY = '🚀 节点选择'
 MANUAL = '🚀 手动切换'
-DIGEST = 'bc24dc51c528f7410c7e566f91c82883d2a2574ae3b359847e7ecfd854190576'
+DIGEST = '8144f4afc9b34cd0f38a3e34a5581b51433818fb319394b920200de88811aad5'
 
 
 @pytest.fixture(autouse=True)
@@ -88,7 +88,7 @@ def test_default_exact_four_layers_country_first_seen_policy_and_rules(tmp_path,
     for name, group in groups(before['data']).items():
         if name != PRIMARY:
             assert groups(data)[name] == group
-    assert len(data['rules']) == 10410
+    assert len(data['rules']) == 10585
     assert raw.split(b'rules:\n', 1)[1] == DEFAULT.read_bytes().split(b'rules:\n', 1)[1]
     assert hashlib.sha256(DEFAULT.read_bytes()).hexdigest() == DIGEST
 

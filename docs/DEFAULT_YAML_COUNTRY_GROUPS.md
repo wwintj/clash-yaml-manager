@@ -119,14 +119,21 @@ Fixed registry 的 retired_tokens 依既有防復用契約新增兩筆 synthetic
 
 ## Canonical checksum
 
-Phase 2 的 built-in default 檔保持 Phase 1 位元組與 approved checksum：
+v1.6.0 Phase 1 與 Phase 2 的 built-in default 檔 approved checksum（10,410 條 rules）：
 
 ```text
 bc24dc51c528f7410c7e566f91c82883d2a2574ae3b359847e7ecfd854190576
 ```
 
+v1.12.1 經明確審核更新內建規則集（維持 22 個功能策略組、動態國家分組、連接埠、DNS 與 `proxies: []` 結構不變，清理 `🌍 国外媒体` 下 62 條誤重複的 AI 規則、補齊最新 AI／海外／直連／廣告規則並無損去除 175 條完全重複行，共 10,585 條規則）後，目前 approved checksum 為：
+
+```text
+8144f4afc9b34cd0f38a3e34a5581b51433818fb319394b920200de88811aad5
+```
+
 `scripts/release.py DEFAULT_SHA256` 與來源檔 checksum guard 保持相同。
+既有安裝升級仍依保留契約不覆寫既有 `defaults/default.yaml`。
 Phase 1 曾因模板清理更新通用 Policy golden；Phase 2 保留未指定 profile 的
-通用 append golden。`tests/test_yaml_diff.py` 的 Default HTTP 輸出 golden
-（與 Merge 測試共用）則按本輪僅主 selector 投影的結構差異審核更新；Custom 不變。
+通用 append golden，並審核更新 `tests/test_yaml_diff.py` 的 Default HTTP 輸出 golden；
+v1.12.1 經確認 `rules:` 以前位元組完全一致後，同步更新上述兩組 Default golden；Custom 不變。
 過往 acceptance report 中的舊 checksum 保留為當時的歷史證據。

@@ -81,7 +81,7 @@ Required checks before mutation:
    conflicts. Existing versions are immutable; no overwrite, deletion or force push.
 3. GitHub repository write access, fixed default branch main, complete README markers and
    reviewed Unreleased notes, plus the semantic README narrative audit described above.
-4. Full pytest (including 10,410-rule round trip), Python compilation in memory, pip check,
+4. Full pytest (including 10,585-rule round trip), Python compilation in memory, pip check,
    bash -n for exactly ten shell files (`install.sh`, `remote-install.sh`,
    `update.sh`, `remote-update.sh`, `uninstall.sh`, `remote-uninstall.sh`, `remote-manage.sh`,
    `httpsctl.sh`, `mihomoctl.sh`, `scripts/deploy-common.sh`), generated bootstrap synchronization, diff check,
@@ -139,7 +139,7 @@ python scripts/release.py --validate-only
 
 This CLI directly reuses `validate()`: Python syntax, README checks, fixed default YAML hash,
 eight bash syntax checks, bootstrap synchronization, ShellCheck when present, pip check,
-full pytest (including the 10,410-rule round trip), and git diff check. The Ubuntu workflow
+full pytest (including the 10,585-rule round trip), and git diff check. The Ubuntu workflow
 also requires ShellCheck to be available and logs systemd-analyze availability/version.
 It does not plan a version, change VERSION/README/CHANGELOG, commit, tag, push, publish,
 or call GitHub write APIs. It needs no publication credentials and also runs locally on macOS.

@@ -17,9 +17,9 @@ from conftest import LINK, ROOT, post
 from test_geoip import readers
 
 SOURCE = '# retained header\ndns: {enable: true, nameserver: ["1.1.1.1"]}\nproxies: [{name: old, type: vless, server: old.example, port: 443, uuid: fake}]\nproxy-groups: [{name: custom, type: select, proxies: [old, DIRECT]}]\nrules: [MATCH,DIRECT]\nx-private: "<script>alert(1)</script> & Ω"\n'
-# Custom keeps its original golden; Default reflects the approved country cleanup.
-# Phase 2 review: frozen 2dde882 output differs only in the primary selector projection.
-APPROVED_HASHES = {'custom': '77812738ec3a51c8f160cacedc24dc97a9e9d3eeabc7bb0c2db78cc2dd222fda', 'default': 'de3ace715e55eb3f2842034f9b3620ddb0bae884229cc859c0dba76926f2209f'}
+# Custom keeps its original golden; Default reflects the approved country cleanup and v1.12.1 ruleset refresh.
+# Phase 2 review: frozen 2dde882 output differs only in the primary selector projection; v1.12.1 differs only in rules:.
+APPROVED_HASHES = {'custom': '77812738ec3a51c8f160cacedc24dc97a9e9d3eeabc7bb0c2db78cc2dd222fda', 'default': 'cbd2bdf8d38745ab1569364c5c1c33cd387e69895a2835b1d6a8c3933f3ee306'}
 ROUTE = '/api/preview-yaml-diff'
 
 

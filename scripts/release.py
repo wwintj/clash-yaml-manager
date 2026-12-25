@@ -19,7 +19,7 @@ sys.path.insert(0, str(ROOT))
 from core.version import bump_version, normalize_tag, parse_version, read_version
 
 REPO = 'wwintj/clash-yaml-manager'
-DEFAULT_SHA256 = 'bc24dc51c528f7410c7e566f91c82883d2a2574ae3b359847e7ecfd854190576'
+DEFAULT_SHA256 = '8144f4afc9b34cd0f38a3e34a5581b51433818fb319394b920200de88811aad5'
 PRIVATE_EMAIL = 'wwintj' + '@gmail.com'
 RAW = f'https://raw.githubusercontent.com/{REPO}/main'
 SHELL_SCRIPTS = ('install.sh', 'remote-install.sh', 'update.sh', 'remote-update.sh',
@@ -162,7 +162,7 @@ def validate(root=ROOT):
     run([python, '-m', 'pip', 'check'], root, capture=False)
     run([python, '-m', 'pytest', '-q', '-p', 'no:cacheprovider'], root, capture=False)
     run(['git', 'diff', '--check'], root)
-    print('Validation: PASS (includes 10,410-rule round trip)', flush=True)
+    print('Validation: PASS (includes 10,585-rule round trip)', flush=True)
 
 
 def plan_release(kind=None, version=None, root=ROOT):

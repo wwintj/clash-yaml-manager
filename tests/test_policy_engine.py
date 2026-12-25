@@ -46,7 +46,7 @@ def groups(result):
 
 @pytest.mark.parametrize('path', ['custom', 'default'])
 @pytest.mark.parametrize('explicit', [False, True])
-def test_preserve_custom_golden_and_current_default_10410_rules(tmp_path, path, explicit):
+def test_preserve_custom_golden_and_current_default_rules(tmp_path, path, explicit):
     original = FIXTURES/'base.yaml' if path == 'custom' else ROOT/'defaults/default.yaml'
     before = original.read_bytes()
     result = generate(tmp_path, policy.defaults() if explicit else None, original)
@@ -56,8 +56,8 @@ def test_preserve_custom_golden_and_current_default_10410_rules(tmp_path, path, 
         assert output == (FIXTURES/'preserve.yaml').read_bytes()
     else:
         assert hashlib.sha256(output).hexdigest() == (FIXTURES/'preserve-default.sha256').read_text().strip()
-        assert result['rule_count'] == 10410
-        assert hashlib.sha256(before).hexdigest() == 'bc24dc51c528f7410c7e566f91c82883d2a2574ae3b359847e7ecfd854190576'
+        assert result['rule_count'] == 10585
+        assert hashlib.sha256(before).hexdigest() == '8144f4afc9b34cd0f38a3e34a5581b51433818fb319394b920200de88811aad5'
     assert original.read_bytes() == before
 
 

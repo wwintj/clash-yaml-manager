@@ -80,13 +80,13 @@ def test_template_preserves_rules_unrelated_settings_and_functional_groups():
     assert all(not COUNTRY_NAMES.intersection(group.get('proxies', []))
                for group in data['proxy-groups'])
     assert groups(data)['🎥 奈飞节点']['proxies'] == ['DIRECT']
-    # Approved pre-cleanup bytes/structure: catch unrelated routing or DNS edits.
-    assert len(data['rules']) == 10410
+    # Approved built-in template bytes/structure (v1.12.1 deduplicated ruleset): catch unrelated routing or DNS edits.
+    assert len(data['rules']) == 10585
     assert hashlib.sha256(payload.split(b'rules:\n', 1)[1]).hexdigest() == (
-        'a1a15c778d9e212c8e9a23302e733ae0c3402c1e7cfdcf5f9ca297aef0cfe9d6')
+        '9ad58391358d1e616c6c4fcde8d9b126db42016d26264c2fb5ed2855ebc0f1d2')
     non_groups = {key: value for key, value in data.items() if key != 'proxy-groups'}
     assert hashlib.sha256(json.dumps(non_groups, ensure_ascii=False, sort_keys=True).encode()).hexdigest() == (
-        '3a61251b692fe251f275bdf404ee9efc4dd8dca8e5ec3fd601474fa927e74e77')
+        '6b571c5247272219ec165a612895da25494090903685e5cc226a2d3d6a228266')
 
 
 @pytest.mark.parametrize('codes', [('US',), ('US', 'SG', 'DE'), ('US', 'US', 'SG', 'DE'),
@@ -98,7 +98,7 @@ def test_exact_dynamic_countries_membership_and_rule_roundtrip(tmp_path, codes, 
     assert_countries(data, nodes)
     assert [node['name'] for node in data['proxies']] == nodes['node_names']
     assert data['rules'] == yaml.load_yaml(str(DEFAULT))['rules']
-    assert len(data['rules']) == 10410
+    assert len(data['rules']) == 10585
 
 
 @pytest.mark.parametrize('text,expected', [('Opaque|'+LINK, 'UNKNOWN'),
@@ -230,7 +230,7 @@ def test_existing_fixed_revision_survives_builtin_change_until_explicit_resave(t
     assert store._content(edited, 'base.yaml') == DEFAULT.read_bytes()
     current = yaml.load_yaml_text(store._content(edited, 'current.yaml').decode())
     assert_countries(current, nodes)
-    assert len(current['rules']) == 10410
+    assert len(current['rules']) == 10585
     created = store.save(None, 'New Synthetic', 'new-synthetic', config, nodes, base)
     assert store._content(created, 'base.yaml') == DEFAULT.read_bytes()
     assert_countries(yaml.load_yaml_text(store._content(created, 'current.yaml').decode()), nodes)
